@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML algorithm playground</title>
+<meta name="claude:search" content="An interactive machine learning playground with eleven hands-on visual demos: linear and logistic regression, k-nearest neighbours, decision trees, support vector machines, neural networks, bagging (random forests), boosting (AdaBoost and gradient boosting), k-means, PCA and Q-learning. You click to add data points, drag them, change hyperparameters with sliders and watch each model train, with live decision boundaries, accuracy figures and training curves. It resembles TensorFlow Playground, widened to many classic algorithms.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F6F3EC,#0F1522);--panel:light-dark(#FBFAF6,#172033);--ink:light-dark(#121A2B,#EEF1F6);--soft:light-dark(#4A5263,#A9B3C4);--line:light-dark(#DDD7C9,#2A3550);--grid:light-dark(#ECE7DB,#1D273C);--blue:light-dark(#2F74BA,#5B9BE0);--orange:light-dark(#E07A12,#F29A45);--hi:light-dark(#121A2B,#EEF1F6);--hi-ink:light-dark(#F6F3EC,#0F1522)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,Arial,sans-serif;line-height:1.05;margin:0;font-weight:700}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{max-width:1240px;margin:0 auto;padding:22px 16px 8px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px}
+.top h1{font-size:clamp(28px,4vw,40px)}
+.top p{margin:0;color:var(--soft);max-width:62ch}
+nav{max-width:1240px;margin:0 auto;padding:8px 16px 12px;display:flex;gap:14px;overflow-x:auto;scrollbar-width:thin}
+nav .grp{display:flex;flex-direction:column;gap:6px;flex:none}
+nav .grp>span{font-size:13px;color:var(--soft);font-weight:600}
+nav .grp>div{display:flex;gap:6px}
+nav a{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;font-weight:500;font-size:15px;white-space:nowrap}
+nav a[aria-current=page]{background:var(--hi);color:var(--hi-ink);border-color:var(--hi)}
+</style>
+<header class="top">
+<h1>ML algorithm playground</h1>
+<p>Eleven algorithms you can poke at. Add points, drag them around, turn the dials and watch each model learn.</p>
+</header>
+<nav id="tabs" aria-label="Algorithms"></nav>
+
+<style>
+.stage{max-width:1240px;margin:0 auto;padding:4px 16px 40px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}}
+.viz{background:var(--panel);border:1.5px solid var(--line);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;background:transparent;min-height:40px;padding:0 12px;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.seg button+button{border-left:1.5px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--hi);color:var(--hi-ink)}
+.btn{border:1.5px solid var(--line);background:var(--panel);border-radius:12px;min-height:40px;padding:0 14px;cursor:pointer;font-size:15px;font-weight:500}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.main{background:var(--hi);color:var(--hi-ink);border-color:var(--hi)}
+select.btn{padding-right:8px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--blue)}
+.sw.o{border-radius:2px;background:var(--orange)}
+.cw{position:relative;width:100%;aspect-ratio:1/1;border-radius:14px;overflow:hidden;background:var(--bg);touch-action:none}
+.cw canvas{display:block;width:100%;height:100%;cursor:crosshair}
+.status{font-size:14px;color:var(--soft);min-height:22px}
+</style>
+<main class="stage">
+<section class="viz" aria-label="Interactive plot">
+<div class="bar" id="tools"></div>
+<div class="cw"><canvas id="cv" aria-label="Interactive plot: click to add points, drag to move them"></canvas></div>
+<div class="status" id="status"></div>
+</section>
+
+<style>
+.side{display:flex;flex-direction:column;gap:16px}
+.fam{font-size:14px;color:var(--soft);font-weight:600;margin:0 0 4px}
+.side h2{font-size:clamp(30px,3.6vw,42px)}
+.blurb{margin:8px 0 0;font-size:17px}
+.ctl{background:var(--panel);border:1.5px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.row{display:flex;flex-direction:column;gap:4px}
+.row label{display:flex;justify-content:space-between;gap:10px;font-size:15px;font-weight:500}
+.row label output{font-variant-numeric:tabular-nums;color:var(--soft)}
+.row small{color:var(--soft);font-size:13px;line-height:1.4}
+input[type=range]{width:100%;accent-color:var(--orange);height:28px}
+.chk{display:flex;align-items:center;gap:10px;font-size:15px;min-height:32px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--orange)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.stat{background:var(--bg);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-family:"Space Grotesk",Inter,sans-serif;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--soft)}
+.stat.good b{color:var(--blue)}.stat.warn b{color:var(--orange)}
+.chartw{display:flex;flex-direction:column;gap:4px}
+.chartw canvas{width:100%;height:130px;display:block}
+.legend{font-size:13px;color:var(--soft);display:flex;gap:14px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+details{background:var(--panel);border:1.5px solid var(--line);border-radius:20px;padding:12px 16px}
+summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+details ol{margin:8px 0 4px;padding-left:22px}details li{margin:4px 0}
+.try{margin:0;padding:14px 16px;border-radius:16px;background:var(--hi);color:var(--hi-ink);font-size:15px}
+.try b{font-weight:600}
+</style>
+<aside class="side">
+<div>
+<p class="fam" id="fam"></p>
+<h2 id="name"></h2>
+<p class="blurb" id="blurb"></p>
+</div>
+<div class="ctl">
+<div id="controls" style="display:flex;flex-direction:column;gap:14px"></div>
+<div class="btns" id="buttons"></div>
+<div class="stats" id="stats"></div>
+<div class="chartw" id="chartw"><canvas id="chart" aria-label="Training history chart"></canvas><div class="legend" id="legend"></div></div>
+</div>
+<p class="try" id="try"></p>
+<details open><summary>How it works</summary><ol id="how"></ol></details>
+</aside>
+</main>
+<div hidden id="pal"><i style="color:var(--ink)"></i><i style="color:var(--soft)"></i><i style="color:var(--line)"></i><i style="color:var(--grid)"></i><i style="color:var(--blue)"></i><i style="color:var(--orange)"></i><i style="color:var(--bg)"></i><i style="color:var(--panel)"></i></div>
+<script>
+(()=>{
+// ================= core =================
+const $=s=>document.querySelector(s);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const sig=z=>1/(1+Math.exp(-clamp(z,-40,40)));
+let seed=7;
+function reseed(s){seed=s==null?(Math.random()*1e9)|0:s}
+function rand(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+function gauss(){let u=rand()||1e-9,v=rand();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function ease(t){t=clamp(t,0,1);return t<.5?2*t*t:1-((-2*t+2)**2)/2}
+const pct=x=>isFinite(x)?Math.round(x*100)+'%':'–';
+const fx=(x,d=3)=>isFinite(x)?(+x).toFixed(d):'–';
+
+// ---------- palette (resolved colours for canvas) ----------
+let PAL={};
+function readPal(){const n=['ink','soft','line','grid','blue','orange','bg','panel'],els=$('#pal').children;
+n.forEach((k,i)=>{const c=getComputedStyle(els[i]).color,m=c.match(/[\d.]+/g)||[0,0,0];PAL[k]=c;PAL[k+'A']=m.slice(0,3).map(Number)})}
+const rgba=(k,a)=>{const c=PAL[k+'A']||[0,0,0];return `rgba(${c[0]},${c[1]},${c[2]},${a})`};
+const CLU=['#2F74BA','#E07A12','#7A5BB5','#1A9A8A','#D2508A','#8C8A24','#9A5B3A','#5A6A80'];
+
+// ---------- datasets ----------
+function mk(x,y,k){return{x:clamp(x,.02,.98),y:clamp(y,.02,.98),k,t:rand()<.3}}
+const CLS_SETS={
+ blobs:()=>{const o=[];for(let i=0;i<80;i++){const k=i%2;o.push(mk((k?.66:.34)+.1*gauss(),(k?.62:.38)+.1*gauss(),k))}return o},
+ overlap:()=>{const o=[];for(let i=0;i<100;i++){const k=i%2;o.push(mk((k?.6:.4)+.15*gauss(),(k?.58:.42)+.15*gauss(),k))}return o},
+ moons:()=>{const o=[];for(let i=0;i<120;i++){const k=i%2,a=Math.PI*rand();let X=k?1-Math.cos(a):Math.cos(a),Y=k?.45-Math.sin(a):Math.sin(a);o.push(mk((X+1.15)/3.3+.035*gauss(),(Y+.75)/2.2+.035*gauss(),k))}return o},
+ circles:()=>{const o=[];for(let i=0;i<130;i++){const k=i%2,a=2*Math.PI*rand(),r=k?.3+.06*rand():.15*Math.sqrt(rand());o.push(mk(.5+r*Math.cos(a)+.02*gauss(),.5+r*Math.sin(a)+.02*gauss(),k))}return o},
+ xor:()=>{const o=[];while(o.length<140){const x=.05+.9*rand(),y=.05+.9*rand();if(Math.abs(x-.5)<.04||Math.abs(y-.5)<.04)continue;o.push(mk(x,y,(x>.5)!==(y>.5)?1:0))}return o},
+ spiral:()=>{const o=[],m=80;for(let k=0;k<2;k++)for(let i=0;i<m;i++){const r=.04+.4*i/m,a=i/m*3.3*Math.PI+k*Math.PI;o.push(mk(.5+r*Math.cos(a)+.012*gauss(),.5+r*Math.sin(a)+.012*gauss(),k))}return o},
+};
+const CLS_PRESETS=[['blobs','Two blobs'],['overlap','Overlapping'],['moons','Moons'],['circles','Circles'],['xor','XOR'],['spiral','Spiral']];
+function mr(x,y){return{x:clamp(x,.01,.99),y:clamp(y,.02,.98),t:rand()<.3}}
+const REG_SETS={
+ linear:()=>{const o=[];for(let i=0;i<30;i++){const x=.05+.9*rand();o.push(mr(x,.2+.55*x+.06*gauss()))}return o},
+ curve:()=>{const o=[];for(let i=0;i<30;i++){const x=.04+.92*rand();o.push(mr(x,.5+.28*Math.sin(2*Math.PI*x)+.06*gauss()))}return o},
+ few:()=>{const o=[];for(let i=0;i<12;i++){const x=.06+.88*i/11+.02*gauss();o.push(mr(x,.5+.28*Math.sin(2*Math.PI*x)+.07*gauss()))}return o},
+ outliers:()=>{const o=REG_SETS.linear();o.push(mr(.85,.12),mr(.9,.1),mr(.8,.16));return o},
+ steps:()=>{const o=[];for(let i=0;i<50;i++){const x=.03+.94*rand();o.push(mr(x,(x<.3?.25:x<.55?.7:x<.8?.45:.85)+.08*(x-.5)+.05*gauss()))}return o},
+};
+const REG_PRESETS=[['curve','Sine curve'],['linear','Straight line'],['few','Few points'],['outliers','With outliers'],['steps','Steps']];
+function trainTest(a){const d=a.data;return a.p.test?[d.filter(q=>!q.t),d.filter(q=>q.t)]:[d,[]]}
+function accuracy(set,f){if(!set.length)return NaN;let ok=0;for(const q of set)if((f(q.x,q.y)>.5?1:0)===q.k)ok++;return ok/set.length}
+function mse(set,f){if(!set.length)return NaN;let s=0;for(const q of set){const e=f(q.x)-q.y;s+=e*e}return s/set.length}
+
+// ---------- shared tree learner (classification: Y in {0,1}; regression: real Y) ----------
+function growTree(P,Y,W,o,d=0){
+ const n=P.length;let sw=0,sy=0,syy=0;
+ for(let i=0;i<n;i++){const w=W?W[i]:1;sw+=w;sy+=w*Y[i];syy+=w*Y[i]*Y[i]}
+ const node={v:sw>0?sy/sw:0,n,d};
+ const imp=(w,y,yy)=>{if(w<=0)return 0;if(o.reg)return Math.max(0,yy/w-(y/w)**2);const p=clamp(y/w,0,1);if(o.crit==='entropy')return(p<=0||p>=1)?0:-(p*Math.log2(p)+(1-p)*Math.log2(1-p));return 2*p*(1-p)};
+ const I=imp(sw,sy,syy);
+ if(d>=o.maxDepth||n<2*(o.minLeaf||1)||I<1e-12)return node;
+ const D=P[0].length;let feats=[...Array(D).keys()];if(o.mtry&&o.mtry<D)feats=shuffle(feats).slice(0,o.mtry);
+ let best=null;
+ for(const f of feats){
+  const idx=[...Array(n).keys()].sort((a,b)=>P[a][f]-P[b][f]);
+  let lw=0,ly=0,lyy=0;
+  for(let j=0;j<n-1;j++){const i=idx[j],w=W?W[i]:1;lw+=w;ly+=w*Y[i];lyy+=w*Y[i]*Y[i];
+   const a=P[i][f],b=P[idx[j+1]][f];if(b-a<1e-9)continue;if(j+1<(o.minLeaf||1)||n-j-1<(o.minLeaf||1))continue;
+   const s=(lw*imp(lw,ly,lyy)+(sw-lw)*imp(sw-lw,sy-ly,syy-lyy))/sw;
+   if(!best||s<best.s-1e-12)best={s,f,th:(a+b)/2}}
+ }
+ if(!best||best.s>=I-1e-12)return node;
+ const L=[[],[],[]],R=[[],[],[]];
+ for(let i=0;i<n;i++){const t=P[i][best.f]<best.th?L:R;t[0].push(P[i]);t[1].push(Y[i]);t[2].push(W?W[i]:1)}
+ node.f=best.f;node.th=best.th;node.l=growTree(L[0],L[1],L[2],o,d+1);node.r=growTree(R[0],R[1],R[2],o,d+1);return node}
+function predTree(t,p){while(t.l)t=p[t.f]<t.th?t.l:t.r;return t.v}
+function treeStats(t){if(!t.l)return{leaves:1,depth:t.d};const a=treeStats(t.l),b=treeStats(t.r);return{leaves:a.leaves+b.leaves,depth:Math.max(a.depth,b.depth)}}
+function drawSplits(t,box,width,alpha){ // box=[x0,x1,y0,y1]
+ if(!t.l)return;const[x0,x1,y0,y1]=box;X.strokeStyle=rgba('ink',alpha==null?.85:alpha);X.lineWidth=width||2;X.beginPath();
+ if(t.f===0){X.moveTo(px(t.th),py(y0));X.lineTo(px(t.th),py(y1))}else{X.moveTo(px(x0),py(t.th));X.lineTo(px(x1),py(t.th))}X.stroke();
+ drawSplits(t.l,t.f===0?[x0,t.th,y0,y1]:[x0,x1,y0,t.th],width,alpha);drawSplits(t.r,t.f===0?[t.th,x1,y0,y1]:[x0,x1,t.th,y1],width,alpha)}
+
+// ---------- canvas ----------
+const CV=$('#cv'),X=CV.getContext('2d');let SZ=600;
+function px(u){return u*SZ}function py(v){return(1-v)*SZ}
+function resize(){const w=CV.parentElement.clientWidth||600,d=Math.max(1,window.devicePixelRatio||1);SZ=w;CV.width=w*d;CV.height=w*d;X.setTransform(d,0,0,d,0,0);S.dirty=true}
+const PR=()=>Math.max(5,SZ/95);
+function gridLines(){X.strokeStyle=PAL.grid;X.lineWidth=1;for(let i=1;i<10;i++){const a=i*SZ/10;X.beginPath();X.moveTo(a,0);X.lineTo(a,SZ);X.moveTo(0,a);X.lineTo(SZ,a);X.stroke()}}
+function shape(x,y,k,r){X.beginPath();if(k===1)X.rect(x-r*.9,y-r*.9,r*1.8,r*1.8);else if(k===2){X.moveTo(x,y-r*1.25);X.lineTo(x+r*1.15,y+r*.85);X.lineTo(x-r*1.15,y+r*.85);X.closePath()}else X.arc(x,y,r,0,7)}
+function dot(u,v,k,o){o=o||{};const r=o.r||PR(),x=px(u),y=py(v),col=o.color||(k===1?PAL.orange:k===0?PAL.blue:PAL.soft);
+ X.globalAlpha=o.alpha==null?1:o.alpha;shape(x,y,o.shape==null?(k<=2?k:0):o.shape,r);
+ if(o.hollow){X.fillStyle=PAL.bg;X.fill();X.lineWidth=2.5;X.strokeStyle=col;X.stroke()}else{X.fillStyle=col;X.fill();X.lineWidth=1.5;X.strokeStyle=PAL.bg;X.stroke()}
+ X.globalAlpha=1;if(o.ring){X.beginPath();X.arc(x,y,r+6,0,7);X.lineWidth=2.5;X.strokeStyle=PAL.ink;X.stroke()}}
+function drawCls(data,a,extra){for(const q of data)dot(q.x,q.y,q.k,{hollow:a&&a.p.test&&q.t,...(extra?extra(q):{})})}
+// probability field -> smooth shading
+const OFF=document.createElement('canvas');
+function field(fn,n){n=n||60;const g=new Float32Array(n*n);for(let j=0;j<n;j++){const v=1-(j+.5)/n;for(let i=0;i<n;i++)g[j*n+i]=fn((i+.5)/n,v)}return{g,n}}
+function shade(F,maxA){if(!F)return;const{g,n}=F;OFF.width=n;OFF.height=n;const c=OFF.getContext('2d'),im=c.createImageData(n,n),B=PAL.blueA,O=PAL.orangeA;maxA=maxA==null?.42:maxA;
+ for(let i=0;i<n*n;i++){const p=g[i],q=p<.5?B:O,a=Math.min(1,Math.abs(p-.5)*2)*maxA;im.data[i*4]=q[0];im.data[i*4+1]=q[1];im.data[i*4+2]=q[2];im.data[i*4+3]=a*255}
+ c.putImageData(im,0,0);X.imageSmoothingEnabled=true;X.drawImage(OFF,0,0,SZ,SZ)}
+function contour(F,level,style){if(!F)return;const{g,n}=F,c=SZ/n;level=level==null?.5:level;X.strokeStyle=style&&style.color||PAL.ink;X.lineWidth=style&&style.w||2.5;X.setLineDash(style&&style.dash||[]);X.lineCap='round';X.beginPath();
+ for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){const a=g[j*n+i]-level,b=g[j*n+i+1]-level,d=g[(j+1)*n+i]-level,e=g[(j+1)*n+i+1]-level,pts=[];
+  const cx=(i+.5)*c,cy=(j+.5)*c;
+  if((a>0)!==(b>0))pts.push([cx+c*a/(a-b),cy]);if((b>0)!==(e>0))pts.push([cx+c,cy+c*b/(b-e)]);if((d>0)!==(e>0))pts.push([cx+c*d/(d-e),cy+c]);if((a>0)!==(d>0))pts.push([cx,cy+c*a/(a-d)]);
+  if(pts.length>=2){X.moveTo(pts[0][0],pts[0][1]);X.lineTo(pts[1][0],pts[1][1])}if(pts.length===4){X.moveTo(pts[2][0],pts[2][1]);X.lineTo(pts[3][0],pts[3][1])}}
+ X.stroke();X.setLineDash([])}
+function curve(f,color,w,dash){X.strokeStyle=color||PAL.orange;X.lineWidth=w||4;X.lineJoin='round';X.lineCap='round';X.setLineDash(dash||[]);X.beginPath();for(let i=0;i<=200;i++){const u=i/200,v=f(u);const y=py(clamp(v,-.2,1.2));i?X.lineTo(px(u),y):X.moveTo(px(u),y)}X.stroke();X.setLineDash([])}
+function label(s,u,v,o){o=o||{};X.font=`${o.w||600} ${o.s||14}px Inter,system-ui,sans-serif`;const m=X.measureText(s).width,x=px(u),y=py(v);X.fillStyle=rgba('panel',.9);X.fillRect(x-4,y-11,m+8,22);X.fillStyle=o.c||PAL.ink;X.textBaseline='middle';X.fillText(s,x,y)}
+
+// ---------- app state ----------
+const ALGOS=[];let A=null;
+const S={tool:'add0',drag:null,undo:[],dirty:true,ui:true,uiT:0};
+const TOOLSETS={
+ cls:[['add0','<i class="sw"></i>Add blue'],['add1','<i class="sw o"></i>Add orange'],['move','Move'],['erase','Erase']],
+ reg:[['add','Add point'],['move','Move'],['erase','Erase']],
+ plain:[['add','Add point'],['move','Move'],['erase','Erase']],
+};
+function snapshot(){S.undo.push(JSON.stringify(A.data));if(S.undo.length>60)S.undo.shift();updUndo()}
+function updUndo(){const b=$('#undo');if(b)b.disabled=!S.undo.length}
+function changed(live){A.onData&&A.onData(live);S.dirty=S.ui=true}
+
+function buildTools(){
+ const t=A.tools||TOOLSETS[A.kind]||[];if(!t.some(x=>x[0]===S.tool))S.tool=A.defTool||t[0][0];
+ let h=`<div class="seg" role="group" aria-label="Edit tool">${t.map(([id,l])=>`<button type="button" data-tool="${id}" aria-pressed="${id===S.tool}">${l}</button>`).join('')}</div>`;
+ if(A.presets)h+=`<select class="btn" id="preset" aria-label="Dataset">${A.presets.map(([v,l])=>`<option value="${v}"${v===A.preset?' selected':''}>${l}</option>`).join('')}</select>`;
+ h+=`<button type="button" class="btn" id="undo">Undo</button><button type="button" class="btn" id="clear">Clear</button>`;
+ $('#tools').innerHTML=h;updUndo();
+ $('#tools').querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{S.tool=b.dataset.tool;$('#tools').querySelectorAll('[data-tool]').forEach(c=>c.setAttribute('aria-pressed',c===b));S.ui=true});
+ const ps=$('#preset');if(ps)ps.onchange=()=>{snapshot();A.preset=ps.value;A.load(ps.value);changed()};
+ $('#undo').onclick=()=>{if(!S.undo.length)return;A.data=JSON.parse(S.undo.pop());updUndo();A.afterUndo&&A.afterUndo();changed()};
+ $('#clear').onclick=()=>{snapshot();A.clear?A.clear():(A.data=[]);changed()};
+}
+function fmtVal(p,v){return p.fmt?p.fmt(v):p.type==='range'?(p.step<1?(+v).toFixed(p.step<.01?3:p.step<.1?2:1):String(v)):''}
+function buildControls(){
+ const c=$('#controls');c.innerHTML=A.params.filter(p=>!p.hide||!p.hide()).map(p=>{const id='p-'+A.id+'-'+p.id,v=A.p[p.id];
+  if(p.type==='check')return`<label class="chk"><input type="checkbox" id="${id}" data-p="${p.id}"${v?' checked':''}>${p.label}</label>`;
+  if(p.type==='select')return`<div class="row"><label for="${id}">${p.label}</label><select class="btn" id="${id}" data-p="${p.id}">${p.options.map(([o,l])=>`<option value="${o}"${o==v?' selected':''}>${l}</option>`).join('')}</select>${p.help?`<small>${p.help}</small>`:''}</div>`;
+  const sv=p.log?Math.round(Math.log(v/p.min)/Math.log(p.max/p.min)*100):v;
+  return`<div class="row"><label for="${id}">${p.label}<output id="${id}-o">${fmtVal(p,v)}</output></label><input type="range" id="${id}" data-p="${p.id}" min="${p.log?0:p.min}" max="${p.log?100:p.max}" step="${p.log?1:p.step}" value="${sv}">${p.help?`<small>${p.help}</small>`:''}</div>`}).join('');
+ c.querySelectorAll('[data-p]').forEach(el=>{const p=A.params.find(q=>q.id===el.dataset.p);
+  el.oninput=()=>{let v=p.type==='check'?el.checked:p.type==='select'?el.value:+el.value;if(p.log)v=+(p.min*Math.pow(p.max/p.min,v/100)).toPrecision(3);A.p[p.id]=v;const o=$('#'+el.id+'-o');if(o)o.textContent=fmtVal(p,v);A.onParam&&A.onParam(p.id,v);if(p.rebuild)buildControls();S.dirty=S.ui=true}});
+}
+function buildButtons(){const b=$('#buttons');b.innerHTML=(A.buttons||[]).map(x=>`<button type="button" class="btn${x.main?' main':''}" id="b-${x.id}">${typeof x.label==='function'?x.label():x.label}</button>`).join('');
+ (A.buttons||[]).forEach(x=>{$('#b-'+x.id).onclick=()=>{A.onButton(x.id);updButtons();S.dirty=S.ui=true}})}
+function updButtons(){(A.buttons||[]).forEach(x=>{const e=$('#b-'+x.id);if(e&&typeof x.label==='function')e.textContent=x.label()})}
+const CH=$('#chart'),CX=CH.getContext('2d');
+function renderInfo(){
+ $('#stats').innerHTML=(A.stats?A.stats():[]).map(s=>`<div class="stat ${s.c||''}"><b>${s.v}</b><span>${s.l}</span></div>`).join('');
+ $('#status').textContent=A.status?A.status():'';updButtons();
+ const ch=A.chart?A.chart():null,w=$('#chartw');w.hidden=!ch;if(!ch)return;
+ $('#legend').innerHTML=ch.series.map(s=>`<span><i style="background:${PAL[s.c]||s.c}"></i>${s.l}</span>`).join('')+(ch.x?`<span>x: ${ch.x}</span>`:'');
+ const W=CH.clientWidth||300,H=130,d=Math.max(1,window.devicePixelRatio||1);CH.width=W*d;CH.height=H*d;CX.setTransform(d,0,0,d,0,0);CX.clearRect(0,0,W,H);
+ let lo=ch.min!=null?ch.min:Infinity,hi=ch.max!=null?ch.max:-Infinity,len=1;
+ for(const s of ch.series){len=Math.max(len,s.d.length);for(const v of s.d)if(isFinite(v)){if(ch.min==null)lo=Math.min(lo,v);if(ch.max==null)hi=Math.max(hi,v)}}
+ if(!isFinite(lo)){lo=0;hi=1}if(hi-lo<1e-9)hi=lo+1;const L=40,T=8,B=20,cw=W-L-8,chh=H-T-B;
+ CX.font='12px Inter,system-ui,sans-serif';CX.fillStyle=PAL.soft;CX.textBaseline='middle';CX.strokeStyle=PAL.grid;CX.lineWidth=1;
+ for(let i=0;i<=2;i++){const v=lo+(hi-lo)*i/2,y=T+chh-chh*i/2;CX.beginPath();CX.moveTo(L,y);CX.lineTo(L+cw,y);CX.stroke();CX.textAlign='right';CX.fillText(ch.pct?pct(v):fx(v,hi<.1?3:hi<2?2:1),L-6,y)}
+ CX.textAlign='left';CX.fillText('0',L,H-8);CX.textAlign='right';CX.fillText(String(ch.xmax||len),L+cw,H-8);
+ for(const s of ch.series){CX.strokeStyle=PAL[s.c]||s.c;CX.lineWidth=2.5;CX.setLineDash(s.dash||[]);CX.beginPath();let st=false;const n=ch.xmax||Math.max(len-1,1);
+  s.d.forEach((v,i)=>{if(!isFinite(v))return;const x=L+cw*(s.d.length===1?0:i/n),y=T+chh-chh*(clamp(v,lo,hi)-lo)/(hi-lo);st?CX.lineTo(x,y):CX.moveTo(x,y);st=true});CX.stroke();CX.setLineDash([])}
+ if(ch.mark!=null){const n=ch.xmax||Math.max(len-1,1),x=L+cw*clamp(ch.mark/n,0,1);CX.strokeStyle=PAL.ink;CX.lineWidth=1.5;CX.setLineDash([4,4]);CX.beginPath();CX.moveTo(x,T);CX.lineTo(x,T+chh);CX.stroke();CX.setLineDash([])}
+}
+function draw(){X.clearRect(0,0,SZ,SZ);X.fillStyle=PAL.bg;X.fillRect(0,0,SZ,SZ);if(!A.noGrid)gridLines();A.draw()}
+
+// ---------- pointer ----------
+function evUV(e){const r=CV.getBoundingClientRect();return[(e.clientX-r.left)/r.width,1-(e.clientY-r.top)/r.height]}
+function nearest(u,v,maxPx){let best=-1,bd=(maxPx||18)/SZ;A.data.forEach((q,i)=>{const d=Math.hypot(q.x-u,q.y-v);if(d<bd){bd=d;best=i}});return best}
+CV.addEventListener('pointerdown',e=>{if(!A)return;const[u,v]=evUV(e);CV.setPointerCapture(e.pointerId);
+ if(A.pointer&&A.pointer('down',u,v,e))return;
+ const t=S.tool;
+ if(t==='add0'||t==='add1'||t==='add'){snapshot();const q=A.kind==='cls'?mk(u,v,t==='add1'?1:0):A.kind==='reg'?mr(u,v):{x:clamp(u,0,1),y:clamp(v,0,1),k:-1};A.data.push(q);S.drag={i:A.data.length-1};changed(true)}
+ else if(t==='move'){const i=nearest(u,v,24);if(i>=0){snapshot();S.drag={i}}}
+ else if(t==='erase'){const i=nearest(u,v,20);if(i>=0){snapshot();A.data.splice(i,1);changed()}}});
+CV.addEventListener('pointermove',e=>{if(!A)return;const[u,v]=evUV(e);
+ if(S.drag&&S.drag.i!=null){const q=A.data[S.drag.i];if(q){q.x=clamp(u,.005,.995);q.y=clamp(v,.005,.995);changed(true)}return}
+ if(A.pointer&&A.pointer('move',u,v,e))S.dirty=S.ui=true});
+const up=e=>{if(!A)return;const[u,v]=evUV(e);if(S.drag){S.drag=null;changed(false)}if(A.pointer&&A.pointer('up',u,v,e))S.dirty=S.ui=true};
+CV.addEventListener('pointerup',up);CV.addEventListener('pointercancel',up);
+CV.addEventListener('pointerleave',e=>{if(A&&A.pointer&&A.pointer('leave',0,0,e))S.dirty=S.ui=true});
+CV.addEventListener('contextmenu',e=>e.preventDefault());
+
+// ---------- registry / routing ----------
+function reg(a){a.p={};a.params.forEach(p=>a.p[p.id]=p.v);ALGOS.push(a)}
+function open(id){
+ if(A){A.running=false;A.leave&&A.leave()}
+ A=ALGOS.find(a=>a.id===id)||ALGOS[0];S.undo=[];S.drag=null;S.tool=A.defTool||(A.tools||TOOLSETS[A.kind])[0][0];
+ if(!A.ready){reseed(A.seed||7);A.load(A.preset);A.ready=true;A.init&&A.init()}
+ $('#fam').textContent=A.family;$('#name').textContent=A.name;$('#blurb').textContent=A.blurb;
+ $('#how').innerHTML=A.how.map(s=>`<li>${s}</li>`).join('');$('#try').innerHTML='<b>Try this:</b> '+A.tryThis;
+ buildTools();buildControls();buildButtons();
+ document.querySelectorAll('#tabs a').forEach(a=>a.setAttribute('aria-current',a.dataset.id===A.id?'page':'false'));
+ const cur=document.querySelector('#tabs a[aria-current=page]');cur&&cur.scrollIntoView({block:'nearest',inline:'nearest'});
+ changed();
+}
+
+// ================= supervised: regression, logistic, kNN, tree =================
+const TEST={id:'test',label:'Hold out 30% as test points (hollow)',type:'check',v:true};
+const lam=v=>v?10**(v-7):0;
+const LAMP={id:'lam',label:'Regularisation λ',type:'range',min:0,max:7,step:1,v:0,fmt:v=>v?lam(v).toExponential(0):'off',help:'Penalises large weights, which keeps the fit smoother.'};
+function solve(Mx,b){const n=b.length,M=Mx.map((r,i)=>[...r,b[i]]);
+ for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];const d=M[c][c]||1e-12;
+  for(let r=0;r<n;r++){if(r===c)continue;const f=M[r][c]/d;for(let k=c;k<=n;k++)M[r][k]-=f*M[c][k]}}
+ return M.map((r,i)=>r[n]/(r[i]||1e-12))}
+function pushHist(h,v,cap){h.push(v);if(h.length>(cap||300)){const k=h.filter((_,i)=>i%2===0);h.length=0;h.push(...k)}}
+
+// ---------- linear / polynomial regression ----------
+reg({id:'linear-regression',name:'Linear regression',family:'Supervised · predicting a number',kind:'reg',presets:REG_PRESETS,preset:'curve',
+ blurb:'Fit a line, or a bendier curve, that predicts y from x by walking downhill on the error.',
+ how:['The model is a weighted sum: ŷ = w₀ + w₁x (plus x², x³… when the degree is higher).','The error is the mean of the squared gaps between points and the curve (MSE): the dashed lines.','Gradient descent nudges every weight a little in the direction that lowers the error, again and again.','Hollow points are held out: the model never trains on them, so their error shows how it does on new data.'],
+ tryThis:'Pick “Few points”, push the degree to 12 and press <b>Jump to best fit</b>. Training error falls to almost nothing while test error explodes: that is overfitting. Now raise λ.',
+ params:[{id:'deg',label:'Polynomial degree',type:'range',min:1,max:12,step:1,v:1,help:'1 is a straight line; higher degrees can bend.'},
+  {id:'lr',label:'Learning rate',type:'range',min:.01,max:1.2,step:.01,v:.3,help:'Step size. Too big and training blows up.'},LAMP,TEST],
+ buttons:[{id:'play',label:()=>A.running?'Pause':'Train',main:true},{id:'step',label:'Step'},{id:'solve',label:'Jump to best fit'},{id:'reset',label:'Reset weights'}],
+ load(p){this.data=REG_SETS[p]();this.reset()},
+ reset(){this.w=new Array(this.p.deg+1).fill(0);this.w[0]=.5;this.steps=0;this.h=[[],[]];this.div=false},
+ init(){this.w[1]=-.4},
+ phi(x){const z=2*x-1,o=[1];for(let i=1;i<=this.p.deg;i++)o.push(o[i-1]*z);return o},
+ f(x){const ph=this.phi(x);let s=0;for(let i=0;i<ph.length;i++)s+=this.w[i]*ph[i];return s},
+ gd(){const[tr]=trainTest(this),n=tr.length;if(!n)return;const g=new Array(this.w.length).fill(0),L=lam(this.p.lam);
+  for(const q of tr){const ph=this.phi(q.x);let s=0;for(let i=0;i<ph.length;i++)s+=this.w[i]*ph[i];const e=s-q.y;for(let i=0;i<ph.length;i++)g[i]+=2*e*ph[i]/n}
+  for(let i=0;i<this.w.length;i++)this.w[i]-=this.p.lr*(g[i]+(i?2*L*this.w[i]:0));this.steps++;
+  if(!this.w.every(isFinite)||Math.abs(this.w[0])>1e6){this.div=true;this.running=false;this.reset();this.div=true}},
+ rec(){const[tr,te]=trainTest(this),f=x=>this.f(x);pushHist(this.h[0],mse(tr,f));pushHist(this.h[1],mse(te,f))},
+ tick(){for(let i=0;i<6;i++)this.gd();if(!this.div)this.rec()},
+ onButton(b){if(b==='play'){this.running=!this.running;this.div=false}if(b==='step'){this.gd();this.rec()}if(b==='reset'){this.running=false;this.reset()}
+  if(b==='solve'){const[tr]=trainTest(this),m=this.p.deg+1,M=[...Array(m)].map(()=>new Array(m).fill(0)),v=new Array(m).fill(0),L=lam(this.p.lam);
+   for(const q of tr){const ph=this.phi(q.x);for(let i=0;i<m;i++){v[i]+=ph[i]*q.y/tr.length;for(let j=0;j<m;j++)M[i][j]+=ph[i]*ph[j]/tr.length}}
+   for(let i=0;i<m;i++)M[i][i]+=(i?L:0)+1e-12;this.w=solve(M,v);this.rec()}},
+ onParam(id){if(id==='deg'){const w=this.w;this.w=new Array(this.p.deg+1).fill(0).map((_,i)=>w[i]||0);this.h=[[],[]]}if(id==='test'||id==='lam')this.h=[[],[]]},
+ onData(){},
+ draw(){const f=x=>this.f(x);X.setLineDash([5,5]);X.lineWidth=1.5;X.strokeStyle=PAL.soft;
+  for(const q of this.data){X.beginPath();X.moveTo(px(q.x),py(q.y));X.lineTo(px(q.x),py(clamp(f(q.x),-.2,1.2)));X.stroke()}X.setLineDash([]);
+  curve(f);for(const q of this.data)dot(q.x,q.y,0,{hollow:this.p.test&&q.t})},
+ stats(){const[tr,te]=trainTest(this),f=x=>this.f(x);return[{v:fx(mse(tr,f),4),l:'training error (MSE)',c:'good'},{v:fx(mse(te,f),4),l:'test error (MSE)',c:'warn'},{v:this.steps,l:'gradient steps'}]},
+ chart(){return{series:[{l:'training error',c:'blue',d:this.h[0]},{l:'test error',c:'orange',d:this.h[1]}],min:0}},
+ status(){return this.div?'Training blew up: the learning rate is too large for this degree. Lower it and press Train again.':`Degree ${this.p.deg}: ${this.p.deg+1} weights. Click to add points, or switch to Move and drag them.`},
+});
+
+// ---------- logistic regression ----------
+reg({id:'logistic-regression',name:'Logistic regression',family:'Supervised · classifying',kind:'cls',presets:CLS_PRESETS,preset:'blobs',seed:3,
+ blurb:'Squash a weighted sum into a probability between 0 and 1, then call it orange above 50%.',
+ how:['Compute z = w·features + b, then p = σ(z) = 1 / (1 + e⁻ᶻ): the chance a point is orange.','The black line is where p = 50%. Deeper colour means the model is more confident.','Training lowers the log-loss, which punishes confident mistakes hardest.','With only x and y as features the boundary must be a straight line. Adding squared features lets it curve.'],
+ tryThis:'Switch the dataset to <b>Circles</b>: no straight line can work. Then set features to “x, y and squares” and train again.',
+ params:[{id:'feat',label:'Features',type:'select',options:[['lin','x and y (straight boundary)'],['quad','x, y and squares (curved boundary)']],v:'lin'},
+  {id:'lr',label:'Learning rate',type:'range',min:.05,max:5,step:.05,v:1.5},LAMP,TEST],
+ buttons:[{id:'play',label:()=>A.running?'Pause':'Train',main:true},{id:'step',label:'Step'},{id:'reset',label:'Reset weights'}],
+ load(p){this.data=CLS_SETS[p]();this.reset()},
+ reset(){const m=this.p.feat==='lin'?3:6;this.w=new Array(m).fill(0);this.w[1]=-1.5;this.w[2]=.8;this.steps=0;this.h=[[],[]];this.F=null},
+ phi(x,y){const a=2*x-1,b=2*y-1;return this.p.feat==='lin'?[1,a,b]:[1,a,b,a*a,b*b,a*b]},
+ prob(x,y){const ph=this.phi(x,y);let z=0;for(let i=0;i<ph.length;i++)z+=this.w[i]*ph[i];return sig(z)},
+ loss(set){if(!set.length)return NaN;let L=0;for(const q of set){const p=clamp(this.prob(q.x,q.y),1e-9,1-1e-9);L-=q.k?Math.log(p):Math.log(1-p)}return L/set.length},
+ gd(){const[tr]=trainTest(this),n=tr.length;if(!n)return;const g=new Array(this.w.length).fill(0),L=lam(this.p.lam);
+  for(const q of tr){const ph=this.phi(q.x,q.y),e=this.prob(q.x,q.y)-q.k;for(let i=0;i<ph.length;i++)g[i]+=e*ph[i]/n}
+  for(let i=0;i<this.w.length;i++)this.w[i]-=this.p.lr*(g[i]+(i?2*L*this.w[i]:0));this.steps++;this.F=null},
+ rec(){const[tr,te]=trainTest(this);pushHist(this.h[0],this.loss(tr));pushHist(this.h[1],this.loss(te))},
+ tick(){for(let i=0;i<4;i++)this.gd();this.rec()},
+ onButton(b){if(b==='play')this.running=!this.running;if(b==='step'){this.gd();this.rec()}if(b==='reset'){this.running=false;this.reset()}},
+ onParam(id){if(id==='feat')this.reset();this.h=[[],[]];this.F=null},
+ onData(){this.F=null},
+ draw(){if(!this.F)this.F=field((x,y)=>this.prob(x,y),60);shade(this.F);contour(this.F);drawCls(this.data,this)},
+ stats(){const[tr,te]=trainTest(this),f=(x,y)=>this.prob(x,y);return[{v:pct(accuracy(tr,f)),l:'training accuracy',c:'good'},{v:pct(accuracy(te,f)),l:'test accuracy',c:'warn'},{v:fx(this.loss(tr),3),l:'log-loss'}]},
+ chart(){return{series:[{l:'training log-loss',c:'blue',d:this.h[0]},{l:'test log-loss',c:'orange',d:this.h[1]}],min:0}},
+ status(){return'Shading shows the predicted probability; the black line is the 50% boundary.'},
+});
+
+// ---------- k nearest neighbours ----------
+reg({id:'knn',name:'k-nearest neighbours',family:'Supervised · classifying by similarity',kind:'cls',presets:CLS_PRESETS,preset:'moons',seed:11,
+ tools:[['probe','Probe'],...TOOLSETS.cls],defTool:'probe',
+ blurb:'No training at all: to label a new point, find the k closest examples and let them vote.',
+ how:['Store every training example. That is the whole training step.','For a query, measure the distance to every stored point and take the k nearest.','The majority class wins (or, with distance weighting, closer points count more).','Small k follows every wiggle and stray point; large k smooths the boundary out.'],
+ tryThis:'Set k to 1 and look at the chart: training accuracy is 100% but test accuracy dips. Slide k up and watch the boundary smooth and test accuracy peak, then fall again.',
+ params:[{id:'k',label:'k (neighbours that vote)',type:'range',min:1,max:31,step:1,v:5},
+  {id:'wt',label:'Voting',type:'select',options:[['uni','Each neighbour counts equally'],['dist','Closer neighbours count more']],v:'uni'},TEST],
+ load(p){this.data=CLS_SETS[p]();this.F=null;this.curve=null;this.q=[.5,.55]},
+ nn(x,y,k,tr,skip){const d=[];for(const q of tr){if(q===skip)continue;d.push([Math.hypot(q.x-x,q.y-y),q])}d.sort((a,b)=>a[0]-b[0]);return d.slice(0,k)},
+ prob(x,y,k,tr,skip){const N=this.nn(x,y,k||this.p.k,tr||trainTest(this)[0],skip);if(!N.length)return .5;let s=0,t=0;for(const[d,q]of N){const w=this.p.wt==='dist'?1/(d+.01):1;s+=w*q.k;t+=w}return s/t},
+ onParam(){this.F=null;this.curve=null},onData(){this.F=null;this.curve=null},
+ pointer(t,u,v){if(S.tool!=='probe')return false;if(t==='down'||t==='move'){this.q=[u,v];return true}return t!=='up'},
+ draw(){const tr=trainTest(this)[0];if(!this.F)this.F=field((x,y)=>this.prob(x,y,null,tr),50);shade(this.F,.3);contour(this.F,.5,{w:2});
+  drawCls(this.data,this);
+  if(this.q){const[x,y]=this.q,N=this.nn(x,y,this.p.k,tr);if(!N.length)return;const r=N[N.length-1][0];
+   X.setLineDash([6,6]);X.strokeStyle=PAL.ink;X.lineWidth=1.5;X.beginPath();X.arc(px(x),py(y),r*SZ,0,7);X.stroke();X.setLineDash([]);
+   X.lineWidth=2;for(const[,q]of N){X.beginPath();X.moveTo(px(x),py(y));X.lineTo(px(q.x),py(q.y));X.stroke();X.beginPath();X.arc(px(q.x),py(q.y),PR()+5,0,7);X.stroke()}
+   const p=this.prob(x,y,null,tr);X.beginPath();X.arc(px(x),py(y),PR()+7,0,7);X.fillStyle=PAL.ink;X.fill();dot(x,y,p>.5?1:0,{r:PR()+1})}},
+ calc(){if(this.curve)return;const[tr,te]=trainTest(this),a=[],b=[];for(let k=1;k<=31;k++){a.push(accuracy(tr,(x,y)=>this.prob(x,y,k,tr)));b.push(accuracy(te,(x,y)=>this.prob(x,y,k,tr)))}this.curve=[a,b]},
+ stats(){this.calc();const k=this.p.k-1;return[{v:pct(this.curve[0][k]),l:'training accuracy',c:'good'},{v:pct(this.curve[1][k]),l:'test accuracy',c:'warn'},{v:this.p.k,l:'neighbours voting'}]},
+ chart(){this.calc();return{series:[{l:'training accuracy',c:'blue',d:this.curve[0]},{l:'test accuracy',c:'orange',d:this.curve[1]}],pct:true,x:'k from 1 to 31',xmax:30,mark:this.p.k-1}},
+ status(){if(!this.q)return'';const N=this.nn(this.q[0],this.q[1],this.p.k,trainTest(this)[0]),o=N.filter(e=>e[1].k===1).length;return`Probe: ${N.length-o} blue and ${o} orange neighbours, so it predicts ${this.prob(this.q[0],this.q[1])>.5?'orange':'blue'}. Use Probe and move over the plot.`},
+});
+
+// ---------- decision tree ----------
+reg({id:'decision-tree',name:'Decision tree',family:'Supervised · classifying with questions',kind:'cls',presets:CLS_PRESETS,preset:'xor',seed:5,
+ blurb:'Learn a flowchart of yes/no questions, each about one feature, that splits the data into purer groups.',
+ how:['Try every possible split “x < t?” and “y < t?” and score how pure the two halves are (Gini or entropy).','Keep the best split, then repeat inside each half.','Stop at the maximum depth, or when a leaf would get too few points.','Each leaf predicts the share of orange points that landed in it.'],
+ tryThis:'Raise the maximum depth step by step and watch the chart: training accuracy climbs to 100% while test accuracy stalls or drops. Then raise “minimum points per leaf”.',
+ params:[{id:'depth',label:'Maximum depth',type:'range',min:1,max:12,step:1,v:3},{id:'leaf',label:'Minimum points per leaf',type:'range',min:1,max:20,step:1,v:1},
+  {id:'crit',label:'Split score',type:'select',options:[['gini','Gini impurity'],['entropy','Entropy (information gain)']],v:'gini'},TEST],
+ load(p){this.data=CLS_SETS[p]();this.T=null},
+ fit(depth){const[tr]=trainTest(this);if(!tr.length)return{v:.5,n:0,d:0};return growTree(tr.map(q=>[q.x,q.y]),tr.map(q=>q.k),null,{maxDepth:depth,minLeaf:this.p.leaf,crit:this.p.crit})},
+ build(){if(this.T)return;this.T=this.fit(this.p.depth);const t=this.T;this.F=field((x,y)=>predTree(t,[x,y]),120);
+  const[tr,te]=trainTest(this),a=[],b=[];for(let d=1;d<=12;d++){const m=d===this.p.depth?t:this.fit(d),f=(x,y)=>predTree(m,[x,y]);a.push(accuracy(tr,f));b.push(accuracy(te,f))}this.curve=[a,b]},
+ onParam(){this.T=null},onData(){this.T=null},
+ draw(){this.build();shade(this.F,.32);drawSplits(this.T,[0,1,0,1],2,.55);drawCls(this.data,this)},
+ stats(){this.build();const s=treeStats(this.T),d=this.p.depth-1;return[{v:pct(this.curve[0][d]),l:'training accuracy',c:'good'},{v:pct(this.curve[1][d]),l:'test accuracy',c:'warn'},{v:s.leaves,l:'leaves (regions)'}]},
+ chart(){this.build();return{series:[{l:'training accuracy',c:'blue',d:this.curve[0]},{l:'test accuracy',c:'orange',d:this.curve[1]}],pct:true,x:'max depth 1 to 12',xmax:11,mark:this.p.depth-1}},
+ status(){this.build();const t=this.T;return t.l?`First question: is ${t.f?'y':'x'} < ${t.th.toFixed(2)}? Every line on the plot is one question.`:'The tree has not split yet.'},
+});
+
+// ================= SVM and neural network =================
+function smo(P,Y,C,K){const n=P.length,a=new Float64Array(n),Kc=new Float64Array(n*n);let b=0;
+ for(let i=0;i<n;i++)for(let j=i;j<n;j++){const k=K(P[i],P[j]);Kc[i*n+j]=k;Kc[j*n+i]=k}
+ const f=i=>{let s=b;for(let j=0;j<n;j++)if(a[j]>0)s+=a[j]*Y[j]*Kc[i*n+j];return s};
+ let passes=0,it=0;const tol=1e-3;
+ while(passes<6&&it<300){let ch=0;
+  for(let i=0;i<n;i++){const Ei=f(i)-Y[i];if((Y[i]*Ei<-tol&&a[i]<C)||(Y[i]*Ei>tol&&a[i]>0)){
+   let j=Math.floor(rand()*(n-1));if(j>=i)j++;const Ej=f(j)-Y[j],ai=a[i],aj=a[j];
+   let L,H;if(Y[i]!==Y[j]){L=Math.max(0,aj-ai);H=Math.min(C,C+aj-ai)}else{L=Math.max(0,ai+aj-C);H=Math.min(C,ai+aj)}if(H-L<1e-12)continue;
+   const eta=2*Kc[i*n+j]-Kc[i*n+i]-Kc[j*n+j];if(eta>=0)continue;
+   a[j]=clamp(aj-Y[j]*(Ei-Ej)/eta,L,H);if(Math.abs(a[j]-aj)<1e-6)continue;a[i]=ai+Y[i]*Y[j]*(aj-a[j]);
+   const b1=b-Ei-Y[i]*(a[i]-ai)*Kc[i*n+i]-Y[j]*(a[j]-aj)*Kc[i*n+j],b2=b-Ej-Y[i]*(a[i]-ai)*Kc[i*n+j]-Y[j]*(a[j]-aj)*Kc[j*n+j];
+   b=(a[i]>0&&a[i]<C)?b1:(a[j]>0&&a[j]<C)?b2:(b1+b2)/2;ch++}}
+  passes=ch?0:passes+1;it++}
+ return{a,b}}
+reg({id:'svm',name:'Support vector machine',family:'Supervised · classifying with the widest margin',kind:'cls',presets:CLS_PRESETS,preset:'blobs',seed:9,
+ blurb:'Pick the boundary with the widest possible street between the classes. Only the points on the kerb matter.',
+ how:['Among all boundaries that separate the classes, prefer the one with the largest margin (the dashed lines).','The ringed points touching or crossing the margin are the support vectors; move any other point and nothing changes.','C trades a wide margin against mistakes: small C tolerates errors, large C fights for every point.','The RBF kernel lets the boundary curve by measuring similarity with bumps around each point; γ sets how narrow the bumps are.'],
+ tryThis:'With the linear kernel, drag a point that is not ringed: the boundary stays put. Drag a ringed one and it moves. Then try <b>Circles</b> with the RBF kernel and push γ up until it overfits.',
+ params:[{id:'kern',label:'Kernel',type:'select',options:[['lin','Linear (straight boundary)'],['rbf','RBF (curved boundary)']],v:'lin',rebuild:true},
+  {id:'C',label:'C (penalty for mistakes)',type:'range',log:true,min:.01,max:1000,v:10,fmt:v=>(+v).toPrecision(2)},
+  {id:'g',label:'γ (RBF bump narrowness)',type:'range',log:true,min:.5,max:300,v:15,fmt:v=>(+v).toPrecision(2),hide:()=>A.p.kern!=='rbf'},TEST],
+ load(p){this.data=CLS_SETS[p]();this.M=null},
+ K(){const g=this.p.g;return this.p.kern==='lin'?(u,v)=>(u[0]-.5)*(v[0]-.5)+(u[1]-.5)*(v[1]-.5):(u,v)=>Math.exp(-g*((u[0]-v[0])**2+(u[1]-v[1])**2))},
+ build(){if(this.M)return;const[tr]=trainTest(this);const P=tr.map(q=>[q.x,q.y]),Y=tr.map(q=>q.k?1:-1),K=this.K();
+  if(!tr.length||Y.every(y=>y===Y[0])){this.M={f:()=>Y.length?Y[0]:0,sv:new Set()};this.F=field(this.M.f,50);return}
+  reseed(1);const{a,b}=smo(P,Y,this.p.C,K),sv=new Set(),idx=[];a.forEach((v,i)=>{if(v>1e-6){sv.add(tr[i]);idx.push(i)}});
+  const f=(x,y)=>{let s=b;for(const i of idx)s+=a[i]*Y[i]*K(P[i],[x,y]);return s};
+  let w=null;if(this.p.kern==='lin'){w=[0,0];for(const i of idx){w[0]+=a[i]*Y[i]*(P[i][0]-.5);w[1]+=a[i]*Y[i]*(P[i][1]-.5)}}
+  this.M={f,sv,w};this.F=field(f,70);this.Fp={g:this.F.g.map(v=>sig(1.6*v)),n:this.F.n}},
+ onParam(){this.M=null},onData(){this.M=null},
+ draw(){this.build();if(this.Fp)shade(this.Fp,.35);contour(this.F,0);contour(this.F,1,{w:1.6,dash:[7,6],color:PAL.soft});contour(this.F,-1,{w:1.6,dash:[7,6],color:PAL.soft});
+  drawCls(this.data,this,q=>({ring:this.M.sv.has(q)}))},
+ stats(){this.build();const[tr,te]=trainTest(this),f=(x,y)=>this.M.f(x,y)>0?1:0,o=[{v:pct(accuracy(tr,f)),l:'training accuracy',c:'good'},{v:pct(accuracy(te,f)),l:'test accuracy',c:'warn'},{v:this.M.sv.size,l:'support vectors'}];
+  if(this.M.w){const n=Math.hypot(...this.M.w);o.push({v:n?fx(2/n,3):'–',l:'margin width'})}return o},
+ chart(){return null},
+ status(){return'Solid line: the boundary. Dashed lines: the edges of the margin. Ringed points: support vectors.'},
+});
+
+// ---------- neural network ----------
+const ACT={tanh:[Math.tanh,y=>1-y*y],relu:[z=>z>0?z:0,y=>y>0?1:0],sigmoid:[sig,y=>y*(1-y)]};
+reg({id:'neural-network',name:'Neural network',family:'Supervised · deep learning',kind:'cls',presets:CLS_PRESETS,preset:'circles',seed:4,
+ blurb:'Layers of simple neurons, each weighing its inputs and bending the result, learn shapes no straight line can draw.',
+ how:['Each neuron computes a weighted sum of the layer before and passes it through an activation such as tanh or ReLU.','The forward pass turns (x, y) into a probability of orange at the output.','Backpropagation works out how much each weight contributed to the error, layer by layer from the end.','Gradient descent then nudges every weight; one epoch is one pass over the training data.'],
+ tryThis:'Pick <b>Spiral</b>. With 1 layer of 2 neurons it cannot get there; give it 3 layers of 8 and watch the boundary wind itself around the arms.',
+ params:[{id:'layers',label:'Hidden layers',type:'range',min:1,max:3,step:1,v:2},{id:'units',label:'Neurons per layer',type:'range',min:1,max:8,step:1,v:5},
+  {id:'act',label:'Activation',type:'select',options:[['tanh','tanh'],['relu','ReLU'],['sigmoid','Sigmoid']],v:'tanh'},
+  {id:'lr',label:'Learning rate',type:'range',log:true,min:.003,max:3,v:.1,fmt:v=>(+v).toPrecision(2)},LAMP,TEST],
+ buttons:[{id:'play',label:()=>A.running?'Pause':'Train',main:true},{id:'step',label:'One epoch'},{id:'reset',label:'New random weights'}],
+ load(p){this.data=CLS_SETS[p]();this.init()},
+ init(){const sz=[2,...Array(this.p.layers).fill(this.p.units),1];this.sz=sz;this.W=[];this.B=[];
+  for(let l=0;l<sz.length-1;l++){const s=Math.sqrt((this.p.act==='relu'?2:1)/sz[l]);this.W.push([...Array(sz[l+1])].map(()=>[...Array(sz[l])].map(()=>gauss()*s)));this.B.push(new Array(sz[l+1]).fill(this.p.act==='relu'?.05:0))}
+  this.ep=0;this.h=[[],[]];this.F=null},
+ fwd(x,y){const A_=[[2*x-1,2*y-1]],[g]=ACT[this.p.act],L=this.W.length;
+  for(let l=0;l<L;l++){const a=A_[l],o=this.W[l].map((w,j)=>{let z=this.B[l][j];for(let i=0;i<a.length;i++)z+=w[i]*a[i];return l===L-1?sig(z):g(z)});A_.push(o)}return A_},
+ prob(x,y){const a=this.fwd(x,y);return a[a.length-1][0]},
+ epoch(){const[tr]=trainTest(this);if(!tr.length)return;const ord=shuffle([...tr]),bs=10,[,dg]=ACT[this.p.act],L=this.W.length,lr=this.p.lr,rg=lam(this.p.lam);
+  for(let s=0;s<ord.length;s+=bs){const batch=ord.slice(s,s+bs),gW=this.W.map(m=>m.map(r=>r.map(()=>0))),gB=this.B.map(r=>r.map(()=>0));
+   for(const q of batch){const a=this.fwd(q.x,q.y);let d=[a[L][0]-q.k];
+    for(let l=L-1;l>=0;l--){const nd=new Array(a[l].length).fill(0);for(let j=0;j<d.length;j++){gB[l][j]+=d[j];for(let i=0;i<a[l].length;i++){gW[l][j][i]+=d[j]*a[l][i];nd[i]+=d[j]*this.W[l][j][i]}}
+     if(l>0)d=nd.map((v,i)=>v*dg(a[l][i]))}}
+   for(let l=0;l<L;l++)for(let j=0;j<this.W[l].length;j++){this.B[l][j]-=lr*gB[l][j]/batch.length;for(let i=0;i<this.W[l][j].length;i++)this.W[l][j][i]-=lr*(gW[l][j][i]/batch.length+2*rg*this.W[l][j][i])}}
+  this.ep++;this.F=null},
+ loss(set){if(!set.length)return NaN;let s=0;for(const q of set){const p=clamp(this.prob(q.x,q.y),1e-9,1-1e-9);s-=q.k?Math.log(p):Math.log(1-p)}return s/set.length},
+ rec(){const[tr,te]=trainTest(this);pushHist(this.h[0],this.loss(tr));pushHist(this.h[1],this.loss(te))},
+ tick(){for(let i=0;i<3;i++)this.epoch();this.rec()},
+ onButton(b){if(b==='play')this.running=!this.running;if(b==='step'){this.epoch();this.rec()}if(b==='reset'){this.init()}},
+ onParam(id){if(['layers','units','act'].includes(id))this.init();if(id==='test')this.h=[[],[]]},onData(){this.F=null},
+ draw(){if(!this.F)this.F=field((x,y)=>this.prob(x,y),50);shade(this.F);contour(this.F);drawCls(this.data,this);this.drawNet()},
+ drawNet(){const sz=this.sz,w=Math.min(230,SZ*.38),h=Math.min(120,SZ*.2),x0=SZ-w-12,y0=12;X.fillStyle=rgba('panel',.88);X.beginPath();X.roundRect?X.roundRect(x0-8,y0-6,w+16,h+12,10):X.rect(x0-8,y0-6,w+16,h+12);X.fill();
+  const pos=(l,i)=>[x0+w*l/(sz.length-1),y0+h/2+(i-(sz[l]-1)/2)*Math.min(14,h/(Math.max(...sz))) ];
+  for(let l=0;l<this.W.length;l++)for(let j=0;j<sz[l+1];j++)for(let i=0;i<sz[l];i++){const v=this.W[l][j][i],[a,b]=pos(l,i),[c,d]=pos(l+1,j);X.strokeStyle=v>0?PAL.blue:PAL.orange;X.globalAlpha=Math.min(1,.15+Math.abs(v)*.5);X.lineWidth=Math.min(4,.5+Math.abs(v)*1.2);X.beginPath();X.moveTo(a,b);X.lineTo(c,d);X.stroke()}
+  X.globalAlpha=1;for(let l=0;l<sz.length;l++)for(let i=0;i<sz[l];i++){const[a,b]=pos(l,i);X.beginPath();X.arc(a,b,4.5,0,7);X.fillStyle=PAL.panel;X.fill();X.lineWidth=1.5;X.strokeStyle=PAL.ink;X.stroke()}},
+ stats(){const[tr,te]=trainTest(this),f=(x,y)=>this.prob(x,y);let n=0;this.W.forEach((m,l)=>n+=m.length*m[0].length+this.B[l].length);
+  return[{v:pct(accuracy(tr,f)),l:'training accuracy',c:'good'},{v:pct(accuracy(te,f)),l:'test accuracy',c:'warn'},{v:this.ep,l:'epochs'},{v:n,l:'weights'}]},
+ chart(){return{series:[{l:'training loss',c:'blue',d:this.h[0]},{l:'test loss',c:'orange',d:this.h[1]}],min:0}},
+ status(){return`Network: ${this.sz.join(' → ')}. Top-right: blue lines are positive weights, orange negative; thicker is stronger.`},
+});
+
+// ================= ensembles: bagging and boosting =================
+reg({id:'bagging',name:'Bagging and random forests',family:'Ensembles · many models voting',kind:'cls',presets:CLS_PRESETS,preset:'moons',seed:21,
+ blurb:'Train many deep trees, each on a random resample of the data, and let them vote. Their individual mistakes cancel out.',
+ how:['Bootstrap: for each tree, draw a sample of the training points with replacement, so some appear twice and some not at all.','Grow a deep, jittery tree on that sample. On its own it overfits.','Random forest adds a twist: each split may only look at a randomly chosen feature, which makes the trees more different from each other.','Average the trees’ votes. The shading shows the share of trees voting orange: smoother and steadier than any single tree.'],
+ tryThis:'Switch the view to <b>One tree at a time</b> and scroll through trees: each is jagged and different, and faded points were left out of its sample. Switch back to the vote, then press <b>Grow forest</b> to watch the boundary settle as trees are added.',
+ params:[{id:'n',label:'Number of trees',type:'range',min:1,max:100,step:1,v:40},{id:'depth',label:'Maximum depth per tree',type:'range',min:1,max:12,step:1,v:8},
+  {id:'frac',label:'Sample size (share of training set)',type:'range',min:.2,max:1,step:.05,v:1,fmt:v=>Math.round(v*100)+'%'},
+  {id:'rf',label:'Random feature at each split (random forest)',type:'check',v:true},
+  {id:'view',label:'View',type:'select',options:[['vote','Ensemble vote'],['one','One tree at a time']],v:'vote',rebuild:true},
+  {id:'ti',label:'Tree to show',type:'range',min:1,max:100,step:1,v:1,hide:()=>A.p.view!=='one'},TEST],
+ buttons:[{id:'grow',label:()=>A.running?'Pause':'Grow forest',main:true},{id:'resample',label:'New random samples'}],
+ load(p){this.data=CLS_SETS[p]();this.T=null},
+ build(){if(this.T)return;const[tr,te]=trainTest(this),P=tr.map(q=>[q.x,q.y]),Y=tr.map(q=>q.k);reseed(this.rs||99);this.T=[];
+  for(let t=0;t<this.p.n;t++){const m=Math.max(2,Math.round(tr.length*this.p.frac)),idx=[...Array(m)].map(()=>Math.floor(rand()*tr.length)),inS=new Set(idx.map(i=>tr[i]));
+   this.T.push({tree:tr.length?growTree(idx.map(i=>P[i]),idx.map(i=>Y[i]),null,{maxDepth:this.p.depth,minLeaf:1,mtry:this.p.rf?1:0}):{v:.5,d:0},inS})}
+  if(this.shown==null||this.shown>this.T.length)this.shown=this.T.length;
+  const vote=(m)=>(x,y)=>{let s=0;for(let t=0;t<m;t++)s+=predTree(this.T[t].tree,[x,y])>.5?1:0;return s/m};
+  this.cA=[];this.cS=[];let single=0;
+  for(let m=1;m<=this.T.length;m++){this.cA.push(accuracy(te.length?te:tr,vote(m)));single+=accuracy(te.length?te:tr,(x,y)=>predTree(this.T[m-1].tree,[x,y]));this.cS.push(single/m)}
+  this.vote=vote;this.F=null},
+ field(){this.build();if(this.F)return;if(this.p.view==='one'){const t=this.T[Math.min(this.p.ti,this.T.length)-1].tree;this.F=field((x,y)=>predTree(t,[x,y]),100)}else this.F=field(this.vote(this.shown),70)},
+ tick(dt){this.acc=(this.acc||0)+dt;if(this.acc<.12)return;this.acc=0;if(this.shown<this.T.length){this.shown++;this.F=null}else this.running=false},
+ onButton(b){this.build();if(b==='grow'){if(!this.running&&this.shown>=this.T.length)this.shown=1;this.running=!this.running;if(this.p.view!=='vote'){this.p.view='vote';buildControls()}this.F=null}
+  if(b==='resample'){this.rs=(this.rs||99)+1;this.T=null;this.shown=null}},
+ onParam(id){if(id==='view'||id==='ti'){this.F=null;return}this.T=null;this.shown=null},onData(){this.T=null;this.shown=null},
+ draw(){this.field();shade(this.F,this.p.view==='one'?.32:.45);
+  if(this.p.view==='one'){const t=this.T[Math.min(this.p.ti,this.T.length)-1];drawSplits(t.tree,[0,1,0,1],1.5,.5);drawCls(this.data,this,q=>({alpha:(this.p.test&&q.t)||t.inS.has(q)?1:.2}))}
+  else{contour(this.F);drawCls(this.data,this)}},
+ stats(){this.build();const[tr,te]=trainTest(this),m=this.shown,lab=te.length?'test':'training';
+  return[{v:pct(this.cA[m-1]),l:`forest ${lab} accuracy`,c:'good'},{v:pct(this.cS[m-1]),l:`average single tree, ${lab}`,c:'warn'},{v:m+' / '+this.T.length,l:'trees voting'}]},
+ chart(){this.build();return{series:[{l:'forest accuracy',c:'blue',d:this.cA},{l:'average single tree',c:'orange',d:this.cS}],pct:true,x:'number of trees',mark:this.shown-1}},
+ status(){return this.p.view==='one'?`Tree ${Math.min(this.p.ti,this.p.n)} of ${this.p.n}. Faded points were not in its bootstrap sample.`:'Shading: share of trees voting orange. Accuracy is measured on the hollow test points.'},
+});
+
+// ---------- boosting ----------
+reg({id:'boosting',name:'Boosting',family:'Ensembles · models that learn from mistakes',seed:8,
+ get presets(){return this.p.mode==='ada'?CLS_PRESETS:REG_PRESETS},get preset(){return this.p.mode==='ada'?this.pc:this.pr},set preset(v){this.p.mode==='ada'?this.pc=v:this.pr=v},
+ get data(){return this.p.mode==='ada'?this.dc:this.dr},set data(v){this.p.mode==='ada'?this.dc=v:this.dr=v},
+ blurb:'Add small, weak models one at a time, each focused on what the team so far still gets wrong.',
+ get how(){return this.p.mode==='ada'?['Start with every training point weighted equally and fit a stump: a tree with a single question.','Points it gets wrong gain weight (they grow on the plot); points it gets right shrink.','The next stump is fitted to the reweighted data, so it focuses on the hard cases.','Each stump votes with a strength α based on its accuracy. Together, many weak stumps make a strong, curved boundary.']:
+  ['Start with a flat prediction: the average of y.','Compute the residuals: what is still unexplained (the dashed sticks).','Fit a small regression tree to the residuals (the blue steps) and add a shrunken copy of it to the model.','Repeat. The learning rate controls how big each correction is; smaller steps need more rounds but generalise better.']},
+ get tryThis(){return this.p.mode==='ada'?'Press <b>Step</b> a few times on <b>Moons</b> and watch the misclassified points grow and pull the next stump towards them. Then press <b>Boost</b> and compare training and test error over the rounds.':'Choose <b>Steps</b>, set the learning rate to 1 and press <b>Step</b>: each tree corrects the leftover error. Then use a learning rate of 0.1 and watch it creep up smoothly instead.'},
+ params:[{id:'mode',label:'Flavour',type:'select',options:[['ada','AdaBoost (classification)'],['gb','Gradient boosting (regression)']],v:'ada',rebuild:true},
+  {id:'depth',label:'Depth of each weak tree',type:'range',min:1,max:4,step:1,v:1,help:'Depth 1 is a stump: one question.'},
+  {id:'lr',label:'Learning rate (shrinkage)',type:'range',min:.05,max:1,step:.05,v:1},
+  {id:'max',label:'Maximum rounds',type:'range',min:5,max:300,step:5,v:150},TEST],
+ buttons:[{id:'play',label:()=>A.running?'Pause':'Boost',main:true},{id:'step',label:'Step'},{id:'reset',label:'Start over'}],
+ load(p){if(this.dc==null){this.pc='moons';this.pr='curve';this.dc=CLS_SETS.moons();this.dr=REG_SETS.curve()}if(p){this.preset=p;this.data=(this.p.mode==='ada'?CLS_SETS:REG_SETS)[p]()}this.reset()},
+ get kind(){return this.p.mode==='ada'?'cls':'reg'},
+ reset(){this.L=[];this.h=[[],[]];this.F=null;this.last=null;const[tr]=trainTest(this);this.w=new Map(tr.map(q=>[q,1/Math.max(1,tr.length)]));this.f0=tr.length?tr.reduce((s,q)=>s+q.y,0)/tr.length:.5;if(this.p.mode==='ada')this.f0=0},
+ F_(x,y){let s=this.f0;for(const l of this.L)s+=l.a*(this.p.mode==='ada'?(predTree(l.t,[x,y])>.5?1:-1):predTree(l.t,[x]));return s},
+ prob(x,y){return sig(2*this.F_(x,y))},
+ round(){if(this.L.length>=this.p.max){this.running=false;return}const[tr]=trainTest(this);if(!tr.length)return;
+  if(this.p.mode==='ada'){let W=tr.map(q=>this.w.get(q)||0);const sw=W.reduce((a,b)=>a+b,0)||1;W=W.map(v=>v/sw);
+   const t=growTree(tr.map(q=>[q.x,q.y]),tr.map(q=>q.k),W,{maxDepth:this.p.depth,minLeaf:1});let err=0;tr.forEach((q,i)=>{if((predTree(t,[q.x,q.y])>.5?1:0)!==q.k)err+=W[i]});
+   err=clamp(err,1e-6,1-1e-6);if(err>=.5){this.running=false;this.stuck=true;return}const a=this.p.lr*.5*Math.log((1-err)/err);
+   tr.forEach((q,i)=>{const h=predTree(t,[q.x,q.y])>.5?1:-1,y=q.k?1:-1;this.w.set(q,W[i]*Math.exp(-a*y*h))});
+   this.L.push({t,a});this.last={t,err,a}}
+  else{const r=tr.map(q=>q.y-this.F_(q.x)),t=growTree(tr.map(q=>[q.x]),r,null,{maxDepth:this.p.depth,minLeaf:2,reg:true});this.L.push({t,a:this.p.lr});this.last={t}}
+  this.F=null;this.rec()},
+ rec(){const[tr,te]=trainTest(this);if(this.p.mode==='ada'){const f=(x,y)=>this.F_(x,y)>0?1:0;pushHist(this.h[0],1-accuracy(tr,f));pushHist(this.h[1],1-accuracy(te,f))}
+  else{const f=x=>this.F_(x);pushHist(this.h[0],mse(tr,f));pushHist(this.h[1],mse(te,f))}},
+ tick(dt){this.acc=(this.acc||0)+dt;const gap=this.L.length<15?.35:this.L.length<60?.08:.02;while(this.acc>gap&&this.running){this.acc-=gap;this.round()}},
+ onButton(b){if(b==='play'){if(this.L.length>=this.p.max)this.reset();this.running=!this.running;this.stuck=false}if(b==='step')this.round();if(b==='reset'){this.running=false;this.stuck=false;this.reset()}},
+ onParam(id){if(id==='mode'){this.running=false;S.undo=[];buildTools();this.reset();$('#how').innerHTML=this.how.map(s=>`<li>${s}</li>`).join('');$('#try').innerHTML='<b>Try this:</b> '+this.tryThis;return}
+  if(id==='max')return;this.running=false;this.reset()},
+ onData(){this.running=false;this.reset()},afterUndo(){this.reset()},
+ draw(){if(this.p.mode==='ada'){if(!this.F)this.F=field((x,y)=>this.prob(x,y),70);if(this.L.length){shade(this.F);contour(this.F)}
+   if(this.last){X.setLineDash([10,7]);drawSplits(this.last.t,[0,1,0,1],3.5,.9);X.setLineDash([])}
+   const[tr]=trainTest(this),n=tr.length||1;drawCls(this.data,this,q=>{const w=this.w.get(q);return w==null||!this.L.length?{}:{r:PR()*clamp(Math.sqrt(w*n),.45,3.2)}})}
+  else{const f=x=>this.F_(x);X.setLineDash([5,5]);X.lineWidth=1.5;X.strokeStyle=PAL.soft;for(const q of this.data){X.beginPath();X.moveTo(px(q.x),py(q.y));X.lineTo(px(q.x),py(clamp(f(q.x),-.2,1.2)));X.stroke()}X.setLineDash([]);
+   if(this.last){const t=this.last.t;curve(x=>.5+predTree(t,[x]),PAL.blue,3,[8,6]);label('latest tree: fits the leftovers (drawn around y = 0.5)',.02,.04,{c:PAL.blue,s:13})}
+   curve(f);for(const q of this.data)dot(q.x,q.y,0,{hollow:this.p.test&&q.t})}},
+ stats(){const[tr,te]=trainTest(this);if(this.p.mode==='ada'){const f=(x,y)=>this.L.length&&this.F_(x,y)>0?1:0;return[{v:pct(accuracy(tr,f)),l:'training accuracy',c:'good'},{v:pct(accuracy(te,f)),l:'test accuracy',c:'warn'},{v:this.L.length,l:'rounds (stumps)'},{v:this.last?fx(this.last.err,2):'–',l:'latest stump’s weighted error'}]}
+  const f=x=>this.F_(x);return[{v:fx(mse(tr,f),4),l:'training error (MSE)',c:'good'},{v:fx(mse(te,f),4),l:'test error (MSE)',c:'warn'},{v:this.L.length,l:'trees added'}]},
+ chart(){return{series:[{l:this.p.mode==='ada'?'training error rate':'training MSE',c:'blue',d:this.h[0]},{l:this.p.mode==='ada'?'test error rate':'test MSE',c:'orange',d:this.h[1]}],min:0,pct:this.p.mode==='ada',x:'boosting rounds'}},
+ status(){if(this.stuck)return'The latest weak learner could not beat a coin flip on the weighted data, so boosting stopped.';return this.p.mode==='ada'?(this.L.length?`Dashed lines: the latest stump (α = ${fx(this.last.a,2)}). Point size: current weight. Big points are the ones still misclassified.`:'Press Step to fit the first stump.'):(this.L.length?'Orange: the boosted model so far. Blue dashed: the latest small tree, fitted to the residuals.':'Press Step: the first model is just the average.')},
+});
+
+// ================= unsupervised and reinforcement =================
+function cp(x,y){return{x:clamp(x,.02,.98),y:clamp(y,.02,.98),k:-1}}
+function blobs(cs,sd,n){const o=[];cs.forEach(([x,y],j)=>{for(let i=0;i<n;i++)o.push(cp(x+sd*gauss(),y+sd*gauss()))});return o}
+const CLU_SETS={
+ blobs3:()=>blobs([[.27,.7],[.73,.72],[.5,.27]],.075,45),
+ blobs5:()=>blobs([[.2,.24],[.22,.76],[.5,.5],[.79,.22],[.8,.78]],.055,32),
+ uneven:()=>[...blobs([[.35,.5]],.16,90),...blobs([[.8,.8]],.035,20),...blobs([[.82,.2]],.035,20)],
+ stretched:()=>{const o=[];for(let j=0;j<3;j++)for(let i=0;i<45;i++)o.push(cp(.5+.38*(rand()*2-1),.22+.28*j+.03*gauss()));return o},
+ rings:()=>{const o=[];for(let i=0;i<150;i++){const a=2*Math.PI*rand(),r=i%2?.38:.14;o.push(cp(.5+(r+.025*gauss())*Math.cos(a),.5+(r+.025*gauss())*Math.sin(a)))}return o},
+};
+reg({id:'kmeans',name:'k-means clustering',family:'Unsupervised · finding groups',kind:'plain',presets:[['blobs3','Three blobs'],['blobs5','Five blobs'],['uneven','Uneven sizes'],['stretched','Stretched bands'],['rings','Rings']],preset:'blobs3',seed:12,
+ blurb:'Nobody labels these points. k-means splits them into k groups by alternating two simple steps until nothing changes.',
+ how:['Drop k centres, at random or spread out with k-means++.','Assign step: every point joins its nearest centre (the shaded regions).','Update step: every centre moves to the average position of its points.','Repeat until no centre moves. The inertia, the total squared distance to the centres, can only go down.'],
+ tryThis:'Drag a centre into a bad spot and press <b>Run</b>; then try <b>Rings</b> or <b>Stretched bands</b>, where k-means assumes round blobs and gets it wrong. Use <b>Elbow chart</b> to see how people pick k.',
+ params:[{id:'k',label:'k (number of clusters)',type:'range',min:1,max:8,step:1,v:3},{id:'init',label:'Starting centres',type:'select',options:[['rand','Random data points'],['pp','k-means++ (spread out)']],v:'rand'},
+  {id:'reg',label:'Shade each centre’s region',type:'check',v:true}],
+ buttons:[{id:'play',label:()=>A.running?'Pause':'Run',main:true},{id:'step',label:'Step'},{id:'new',label:'New centres'},{id:'elbow',label:()=>A.elbow?'Inertia per step':'Elbow chart'}],
+ load(p){this.data=CLU_SETS[p]();this.newC()},
+ seedC(k,pp,data){data=data||this.data;if(!data.length)return[...Array(k)].map(()=>[rand(),rand()]);const C=[];const r=()=>data[Math.floor(rand()*data.length)];
+  if(!pp){for(let i=0;i<k;i++){const q=r();C.push([q.x,q.y])}return C}
+  let q=r();C.push([q.x,q.y]);while(C.length<k){const D=data.map(q=>Math.min(...C.map(c=>(q.x-c[0])**2+(q.y-c[1])**2))),s=D.reduce((a,b)=>a+b,0);let t=rand()*s,i=0;while(i<D.length-1&&(t-=D[i])>0)i++;C.push([data[i].x,data[i].y])}return C},
+ newC(){reseed();this.C=this.seedC(this.p.k,this.p.init==='pp');this.data.forEach(q=>q.c=-1);this.it=0;this.phase='assign';this.done=false;this.h=[];this.anim=null;this.running=false},
+ near(x,y){let b=0,bd=1e9;this.C.forEach((c,i)=>{const d=(x-c[0])**2+(y-c[1])**2;if(d<bd){bd=d;b=i}});return b},
+ assign(){for(const q of this.data)q.c=this.near(q.x,q.y)},
+ inertia(){let s=0;for(const q of this.data)if(q.c>=0){const c=this.C[q.c];s+=(q.x-c[0])**2+(q.y-c[1])**2}return s},
+ step(){if(this.done)return;if(this.phase==='assign'){this.assign();this.it++;this.phase='update';this.h.push(this.inertia())}
+  else{const from=this.C.map(c=>c.slice());let mv=0;this.C=this.C.map((c,i)=>{const m=this.data.filter(q=>q.c===i);if(!m.length)return c;const n=[m.reduce((s,q)=>s+q.x,0)/m.length,m.reduce((s,q)=>s+q.y,0)/m.length];mv+=Math.hypot(n[0]-c[0],n[1]-c[1]);return n});
+   this.anim={from,to:this.C.map(c=>c.slice()),t:0};this.phase='assign';this.h.push(this.inertia());if(mv<1e-5){this.done=true;this.running=false}}},
+ cur(){if(!this.anim)return this.C;const e=ease(this.anim.t);return this.anim.from.map((c,i)=>[c[0]+(this.anim.to[i][0]-c[0])*e,c[1]+(this.anim.to[i][1]-c[1])*e])},
+ tick(dt){if(this.anim){this.anim.t+=dt/.45;if(this.anim.t>=1)this.anim=null;return}this.w=(this.w||0)+dt;if(this.w>.35){this.w=0;this.step()}},
+ onButton(b){if(b==='play'){if(this.done)this.newC();this.running=!this.running}if(b==='step'){this.anim=null;this.step()}if(b==='new')this.newC();
+  if(b==='elbow'){this.elbow=!this.elbow;if(this.elbow){reseed(5);this.eb=[];for(let k=1;k<=8;k++){let best=1e9;for(let r=0;r<4;r++){let C=this.seedC(k,true);for(let it=0;it<50;it++){const g=C.map(()=>[0,0,0]);for(const q of this.data){let b=0,bd=1e9;C.forEach((c,i)=>{const d=(q.x-c[0])**2+(q.y-c[1])**2;if(d<bd){bd=d;b=i}});g[b][0]+=q.x;g[b][1]+=q.y;g[b][2]++}C=C.map((c,i)=>g[i][2]?[g[i][0]/g[i][2],g[i][1]/g[i][2]]:c)}
+   let s=0;for(const q of this.data)s+=Math.min(...C.map(c=>(q.x-c[0])**2+(q.y-c[1])**2));best=Math.min(best,s)}this.eb.push(best)}}}},
+ onParam(id){if(id!=='reg')this.newC()},
+ onData(){if(this.it>0)this.assign();this.done=false;this.eb=null;this.elbow=false},afterUndo(){this.newC()},clear(){this.data=[];this.newC()},
+ pointer(t,u,v){if(t==='down'&&S.tool!=='erase'){const C=this.cur();let b=-1,bd=26/SZ;C.forEach((c,i)=>{const d=Math.hypot(c[0]-u,c[1]-v);if(d<bd){bd=d;b=i}});if(b>=0){this.anim=null;this.dragC=b;this.running=false;return true}return false}
+  if(t==='move'&&this.dragC!=null){this.C[this.dragC]=[clamp(u,0,1),clamp(v,0,1)];if(this.it>0)this.assign();this.done=false;this.phase='update';return true}
+  if(t==='up'&&this.dragC!=null){this.dragC=null;return true}return false},
+ draw(){const C=this.cur();
+  if(this.p.reg&&C.length){const n=90;OFF.width=n;OFF.height=n;const c=OFF.getContext('2d'),im=c.createImageData(n,n),cols=CLU.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));
+   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=(i+.5)/n,y=1-(j+.5)/n;let b=0,bd=1e9;C.forEach((cc,k)=>{const d=(x-cc[0])**2+(y-cc[1])**2;if(d<bd){bd=d;b=k}});const o=(j*n+i)*4,q=cols[b%8];im.data[o]=q[0];im.data[o+1]=q[1];im.data[o+2]=q[2];im.data[o+3]=34}
+   c.putImageData(im,0,0);X.imageSmoothingEnabled=false;X.drawImage(OFF,0,0,SZ,SZ);X.imageSmoothingEnabled=true}
+  X.lineWidth=1;for(const q of this.data)if(q.c>=0){X.strokeStyle=CLU[q.c%8];X.globalAlpha=.22;X.beginPath();X.moveTo(px(q.x),py(q.y));X.lineTo(px(C[q.c][0]),py(C[q.c][1]));X.stroke()}X.globalAlpha=1;
+  for(const q of this.data)dot(q.x,q.y,q.c,{color:q.c>=0?CLU[q.c%8]:PAL.soft,shape:q.c>=0&&q.c<3?q.c:0});
+  C.forEach((c,i)=>{const x=px(c[0]),y=py(c[1]);X.beginPath();X.arc(x,y,PR()+10,0,7);X.fillStyle=PAL.ink;X.fill();X.lineWidth=3;X.strokeStyle=PAL.bg;X.stroke();dot(c[0],c[1],i,{color:CLU[i%8],shape:i<3?i:0,r:PR()+1})})},
+ stats(){return[{v:this.it,l:'iterations'},{v:fx(this.inertia(),3),l:'inertia (lower is tighter)',c:'good'},{v:this.done?'yes':'not yet',l:'converged',c:this.done?'good':'warn'}]},
+ chart(){if(this.elbow&&this.eb)return{series:[{l:'best inertia for each k',c:'orange',d:this.eb}],min:0,x:'k from 1 to 8',xmax:7,mark:this.p.k-1};return{series:[{l:'inertia after each step',c:'blue',d:this.h}],min:0,x:'steps'}},
+ status(){return this.done?'Converged: no centre moves any more. Drag a centre or press New centres to start again.':this.it===0?'Grey points are unassigned. Press Step to assign them, or drag a big centre marker.':`Next step: ${this.phase==='assign'?'assign each point to its nearest centre':'move each centre to the mean of its points'}.`},
+});
+
+// ---------- PCA ----------
+reg({id:'pca',name:'Principal component analysis',family:'Unsupervised · finding the directions that matter',kind:'plain',seed:30,
+ tools:[['rotate','Rotate axis'],...TOOLSETS.plain],defTool:'rotate',
+ blurb:'Squash 2D data onto one line while keeping as much of its spread as possible. The best line is the first principal component.',
+ how:['Centre the data on its mean.','Project every point onto a candidate axis (the black dots on the orange line).','Measure the variance of those projections: how much of the original spread survives.','PC1 is the axis that keeps the most; PC2 is at a right angle to it and keeps the rest.'],
+ tryThis:'Rotate the axis by dragging on the plot and watch the black dots spread out and bunch up. Press <b>Sweep</b> to trace the whole chart, then <b>Snap to PC1</b>. Set stretch to 1 and see why PCA then has no favourite direction.',
+ params:[{id:'ang',label:'Direction of the cloud',type:'range',min:0,max:180,step:5,v:30,fmt:v=>v+'°'},{id:'str',label:'Stretch (long side ÷ short side)',type:'range',min:1,max:8,step:.5,v:4},
+  {id:'pcs',label:'Show PC1 and PC2',type:'check',v:false},{id:'prj',label:'Show projection lines',type:'check',v:true}],
+ buttons:[{id:'sweep',label:()=>A.running?'Stop':'Sweep',main:true},{id:'snap',label:'Snap to PC1'},{id:'regen',label:'New sample'}],
+ load(){this.gen();this.th=Math.PI*.9},
+ gen(){const a=this.p.ang*Math.PI/180,s1=.17,s2=s1/this.p.str;this.data=[];for(let i=0;i<120;i++){const u=s1*gauss(),v=s2*gauss();this.data.push(cp(.5+u*Math.cos(a)-v*Math.sin(a),.5+u*Math.sin(a)+v*Math.cos(a)))}},
+ st(){const d=this.data,n=d.length||1;let mx=0,my=0;for(const q of d){mx+=q.x;my+=q.y}mx/=n;my/=n;let a=0,b=0,c=0;for(const q of d){a+=(q.x-mx)**2;b+=(q.y-my)**2;c+=(q.x-mx)*(q.y-my)}a/=n;b/=n;c/=n;
+  const tr=a+b,det=a*b-c*c,l1=tr/2+Math.sqrt(Math.max(0,tr*tr/4-det)),l2=tr-l1,t1=.5*Math.atan2(2*c,a-b);return{mx,my,a,b,c,tr,l1,l2,t1}},
+ vAt(s,t){return s.tr?(s.a*Math.cos(t)**2+2*s.c*Math.sin(t)*Math.cos(t)+s.b*Math.sin(t)**2)/s.tr:0},
+ tick(dt){if(this.tgt!=null){let d=((this.tgt-this.th)%Math.PI+1.5*Math.PI)%Math.PI-Math.PI/2;if(Math.abs(d)<.01){this.th=this.tgt;this.tgt=null;this.running=false}else this.th+=d*Math.min(1,dt*6);return}
+  this.th+=dt*.7;this.sw=(this.sw||0)+dt*.7;if(this.sw>=Math.PI){this.sw=0;this.running=false}},
+ onButton(b){if(b==='sweep'){this.tgt=null;this.sw=0;this.running=!this.running}if(b==='snap'){this.tgt=this.st().t1;this.running=true}if(b==='regen'){snapshot();reseed();this.gen()}},
+ onParam(id){if(id==='ang'||id==='str'){snapshot();reseed(this.p.ang*10+this.p.str);this.gen()}},onData(){},
+ pointer(t,u,v,e){if(S.tool!=='rotate')return false;if(t==='down')this.rot=true;if(t==='up'||t==='leave'){this.rot=false;return true}
+  if(this.rot&&(t==='down'||t==='move')){const s=this.st();this.th=Math.atan2(v-s.my,u-s.mx);this.running=false;this.tgt=null}return true},
+ draw(){const s=this.st(),c=Math.cos(this.th),n=Math.sin(this.th),L=1.5;
+  if(this.p.pcs){for(const[t,col,lab]of[[s.t1,PAL.ink,'PC1'],[s.t1+Math.PI/2,PAL.soft,'PC2']]){const cc=Math.cos(t),ss=Math.sin(t);X.setLineDash([9,7]);X.strokeStyle=col;X.lineWidth=2;X.beginPath();X.moveTo(px(s.mx-cc*L),py(s.my-ss*L));X.lineTo(px(s.mx+cc*L),py(s.my+ss*L));X.stroke();X.setLineDash([]);
+   const r=.36;label(lab,clamp(s.mx+cc*r,.03,.9),clamp(s.my+ss*r,.05,.95),{c:col})}}
+  if(this.p.prj){X.strokeStyle=rgba('ink',.2);X.lineWidth=1;for(const q of this.data){const p=(q.x-s.mx)*c+(q.y-s.my)*n;X.beginPath();X.moveTo(px(q.x),py(q.y));X.lineTo(px(s.mx+p*c),py(s.my+p*n));X.stroke()}}
+  X.strokeStyle=PAL.orange;X.lineWidth=5;X.lineCap='round';X.beginPath();X.moveTo(px(s.mx-c*L),py(s.my-n*L));X.lineTo(px(s.mx+c*L),py(s.my+n*L));X.stroke();
+  for(const q of this.data)dot(q.x,q.y,0,{r:PR()*.85});
+  X.fillStyle=PAL.ink;for(const q of this.data){const p=(q.x-s.mx)*c+(q.y-s.my)*n;X.beginPath();X.arc(px(s.mx+p*c),py(s.my+p*n),3.2,0,7);X.fill()}},
+ stats(){const s=this.st();return[{v:pct(this.vAt(s,this.th)),l:'spread kept by the orange axis',c:'warn'},{v:pct(s.tr?s.l1/s.tr:NaN),l:'kept by PC1 (the best)',c:'good'},{v:pct(s.tr?s.l2/s.tr:NaN),l:'left for PC2'}]},
+ chart(){const s=this.st(),d=[];for(let i=0;i<180;i++)d.push(this.vAt(s,i*Math.PI/180));const deg=Math.round(((this.th*180/Math.PI)%180+180)%180)%180;return{series:[{l:'spread kept vs axis angle',c:'orange',d}],min:0,max:1,pct:true,x:'axis angle 0° to 180°',xmax:179,mark:deg}},
+ status(){return S.tool==='rotate'?'Drag anywhere on the plot to rotate the orange axis around the centre of the data.':'Switch to Rotate axis to turn the orange line.'},
+});
+
+// ---------- Q-learning ----------
+const QW=8,QH=6,DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
+const GRIDS={cliff:['........','........','........','........','........','SPPPPPPG'],
+ maze:['...#...G','.#.#.##.','.#...#..','.####.#.','......#P','S.##....'],
+ open:['.......G','........','...P....','........','.....P..','S.......']};
+reg({id:'q-learning',name:'Q-learning',family:'Reinforcement · learning from reward',kind:'grid',noGrid:true,presets:[['cliff','Cliff walk'],['maze','Maze'],['open','Open room']],preset:'cliff',seed:2,
+ tools:[['wall','Wall'],['pit','Pit (−1)'],['goal','Goal (+1)'],['start','Start'],['empty','Erase']],defTool:'wall',
+ blurb:'An agent with no map learns, by trial and error, how much each move is worth in each square.',
+ how:['Each square has four Q-values, one per move: the reward the agent expects if it takes that move and then plays well.','With chance ε it explores with a random move; otherwise it takes the best-valued move.','After each move: Q ← Q + α·(reward + γ·best Q of the next square − Q). Good news flows backwards from the goal.','The arrows are the greedy policy; the line from Start is the route it would take right now.'],
+ tryThis:'On <b>Cliff walk</b>, run on Fast: the route hugs the cliff edge. Raise ε to 0.3 and the agent keeps falling in while exploring. Then paint your own walls and pits while it runs.',
+ params:[{id:'al',label:'α learning rate',type:'range',min:.05,max:1,step:.05,v:.5},{id:'ga',label:'γ how much the future counts',type:'range',min:.5,max:.99,step:.01,v:.95},
+  {id:'ep',label:'ε exploration rate',type:'range',min:0,max:.5,step:.01,v:.1},{id:'cost',label:'Cost per step',type:'range',min:0,max:.1,step:.005,v:.01},
+  {id:'spd',label:'Speed',type:'select',options:[['4','Slow: watch each move'],['40','Normal'],['400','Fast'],['4000','Turbo']],v:'40'},{id:'path',label:'Show greedy route from Start',type:'check',v:true}],
+ buttons:[{id:'play',label:()=>A.running?'Pause':'Run',main:true},{id:'step',label:'Step'},{id:'reset',label:'Forget everything'}],
+ load(p){this.data={g:GRIDS[p].slice()};this.reset()},
+ reset(){this.Q=new Float64Array(QW*QH*4);this.eps=0;this.ret=[];this.lens=[];this.start()},
+ cell(x,y){return this.data.g[y][x]},
+ S0(){for(let y=0;y<QH;y++){const x=this.data.g[y].indexOf('S');if(x>=0)return[x,y]}return[0,QH-1]},
+ start(){this.pos=this.S0();this.n=0;this.R=0},
+ mv(p,a){const x=p[0]+DIRS[a][0],y=p[1]+DIRS[a][1];if(x<0||y<0||x>=QW||y>=QH||this.cell(x,y)==='#')return p;return[x,y]},
+ best(i){const q=this.Q.subarray(i*4,i*4+4),m=Math.max(...q),c=[0,1,2,3].filter(a=>q[a]>=m-1e-12);return c[Math.floor(rand()*c.length)]},
+ step(){const[x,y]=this.pos,i=y*QW+x,a=rand()<this.p.ep?Math.floor(rand()*4):this.best(i),n=this.mv(this.pos,a),c=this.cell(n[0],n[1]),term=c==='G'||c==='P',r=c==='G'?1:c==='P'?-1:-this.p.cost,j=n[1]*QW+n[0];
+  const tgt=r+(term?0:this.p.ga*Math.max(...this.Q.subarray(j*4,j*4+4)));this.Q[i*4+a]+=this.p.al*(tgt-this.Q[i*4+a]);this.pos=n;this.n++;this.R+=r;
+  if(term||this.n>=150){this.eps++;this.ret.push(this.R);this.lens.push(this.n);if(this.ret.length>400){this.ret.shift();this.lens.shift()}this.start()}},
+ tick(dt){this.acc=(this.acc||0)+dt*(+this.p.spd);let k=0;while(this.acc>=1&&k<6000){this.acc--;this.step();k++}},
+ onButton(b){if(b==='play')this.running=!this.running;if(b==='step')this.step();if(b==='reset'){this.running=false;this.reset()}},
+ onParam(){},onData(){},afterUndo(){this.start()},clear(){this.data={g:Array(QH).fill('........')};this.data.g[QH-1]='S.......';this.data.g[0]='.......G';this.reset()},
+ geo(){const c=SZ/QW,y0=(SZ-c*QH)/2;return{c,y0}},
+ paint(u,v){const{c,y0}=this.geo(),x=Math.floor(u*SZ/c),y=Math.floor(((1-v)*SZ-y0)/c);if(x<0||y<0||x>=QW||y>=QH)return;
+  const ch={wall:'#',pit:'P',goal:'G',start:'S',empty:'.'}[S.tool],g=this.data.g;if(g[y][x]===ch)return;
+  if(ch==='S')for(let r=0;r<QH;r++)g[r]=g[r].replace('S','.');if(g[y][x]==='S'&&ch!=='S')return;
+  g[y]=g[y].slice(0,x)+ch+g[y].slice(x+1);for(let a=0;a<4;a++)this.Q[(y*QW+x)*4+a]=0;const p=this.pos;if(this.cell(p[0],p[1])!=='.'&&this.cell(p[0],p[1])!=='S'||ch==='S')this.start()},
+ pointer(t,u,v){if(t==='down'){snapshot();this.pt=true;this.paint(u,v);return true}if(t==='move'&&this.pt){this.paint(u,v);return true}if(t==='up'||t==='leave'){this.pt=false;return true}return true},
+ route(){let p=this.S0();const out=[p],seen=new Set();for(let k=0;k<60;k++){const i=p[1]*QW+p[0];if(seen.has(i))break;seen.add(i);const q=this.Q.subarray(i*4,i*4+4);if(Math.max(...q)===0&&Math.min(...q)===0)break;
+  let a=0;for(let b=1;b<4;b++)if(q[b]>q[a])a=b;p=this.mv(p,a);out.push(p);const c=this.cell(p[0],p[1]);if(c==='G'||c==='P')return{pts:out,end:c}}return{pts:out,end:null}},
+ draw(){const{c,y0}=this.geo();X.fillStyle=PAL.panel;X.fillRect(0,y0,SZ,c*QH);
+  for(let y=0;y<QH;y++)for(let x=0;x<QW;x++){const ch=this.cell(x,y),X0=x*c,Y0=y0+y*c,cx=X0+c/2,cy=Y0+c/2;
+   if(ch==='#'){X.fillStyle=rgba('ink',.82);X.fillRect(X0,Y0,c,c);continue}
+   if(ch==='P'||ch==='G'){X.fillStyle=ch==='P'?PAL.orange:PAL.blue;X.fillRect(X0,Y0,c,c);X.fillStyle=ch==='P'?PAL.ink:'#fff';X.font=`700 ${Math.max(13,c*.22)}px Inter,sans-serif`;X.textAlign='center';X.textBaseline='middle';X.fillText(ch==='P'?'−1':'+1',cx,cy);X.textAlign='left';continue}
+   const q=this.Q.subarray((y*QW+x)*4,(y*QW+x)*4+4),cor=[[[X0,Y0],[X0+c,Y0]],[[X0+c,Y0],[X0+c,Y0+c]],[[X0+c,Y0+c],[X0,Y0+c]],[[X0,Y0+c],[X0,Y0]]];
+   for(let a=0;a<4;a++){const v=q[a];if(!v)continue;X.fillStyle=v>0?rgba('blue',Math.min(.85,.12+v*.85)):rgba('orange',Math.min(.75,.12-v*.75));X.beginPath();X.moveTo(cx,cy);X.lineTo(...cor[a][0]);X.lineTo(...cor[a][1]);X.closePath();X.fill()}
+   if(q.some(v=>v)){let a=0;for(let b=1;b<4;b++)if(q[b]>q[a])a=b;const d=DIRS[a],L=c*.24;X.strokeStyle=PAL.ink;X.fillStyle=PAL.ink;X.lineWidth=2.5;X.beginPath();X.moveTo(cx-d[0]*L,cy-d[1]*L);X.lineTo(cx+d[0]*L*.4,cy+d[1]*L*.4);X.stroke();
+    X.beginPath();X.moveTo(cx+d[0]*L,cy+d[1]*L);X.lineTo(cx+d[0]*L*.2-d[1]*L*.5,cy+d[1]*L*.2+d[0]*L*.5);X.lineTo(cx+d[0]*L*.2+d[1]*L*.5,cy+d[1]*L*.2-d[0]*L*.5);X.closePath();X.fill()}
+   if(ch==='S'){X.fillStyle=PAL.ink;X.font=`600 ${Math.max(12,c*.15)}px Inter,sans-serif`;X.textAlign='center';X.textBaseline='alphabetic';X.fillText('Start',cx,Y0+c-6);X.textAlign='left'}}
+  X.strokeStyle=PAL.line;X.lineWidth=1;for(let x=0;x<=QW;x++){X.beginPath();X.moveTo(x*c,y0);X.lineTo(x*c,y0+QH*c);X.stroke()}for(let y=0;y<=QH;y++){X.beginPath();X.moveTo(0,y0+y*c);X.lineTo(SZ,y0+y*c);X.stroke()}
+  if(this.p.path){const r=this.route();if(r.pts.length>1){X.strokeStyle=rgba('ink',.55);X.lineWidth=Math.max(4,c*.07);X.lineJoin='round';X.lineCap='round';X.setLineDash([2,c*.12]);X.beginPath();r.pts.forEach((p,i)=>{const a=p[0]*c+c/2,b=y0+p[1]*c+c/2;i?X.lineTo(a,b):X.moveTo(a,b)});X.stroke();X.setLineDash([])}}
+  const[ax,ay]=this.pos;X.beginPath();X.arc(ax*c+c/2,y0+ay*c+c/2,c*.2,0,7);X.fillStyle=PAL.ink;X.fill();X.lineWidth=4;X.strokeStyle=PAL.orange;X.stroke()},
+ stats(){const r=this.route(),last=this.lens.slice(-20),av=last.length?last.reduce((a,b)=>a+b,0)/last.length:NaN;
+  return[{v:this.eps,l:'episodes played'},{v:r.end==='G'?(r.pts.length-1)+' moves':'not yet',l:'greedy route to the goal',c:r.end==='G'?'good':'warn'},{v:isFinite(av)?av.toFixed(1):'–',l:'average moves, last 20 episodes'}]},
+ chart(){const d=this.ret.map((_,i,a)=>{const s=a.slice(Math.max(0,i-9),i+1);return s.reduce((x,y)=>x+y,0)/s.length});return{series:[{l:'reward per episode (average of 10)',c:'blue',d}],x:'recent episodes'}},
+ status(){return'Paint on the grid with the tools above, even while it runs. Blue wedges: moves expected to pay off; orange: moves expected to hurt.'},
+});
+
+// ================= tabs, routing, loop =================
+const GROUPS=[['Supervised',['linear-regression','logistic-regression','knn','decision-tree','svm','neural-network']],['Ensembles',['bagging','boosting']],['Unsupervised',['kmeans','pca']],['Reinforcement',['q-learning']]];
+const SHORT={'linear-regression':'Linear regression','logistic-regression':'Logistic regression','knn':'k-NN','decision-tree':'Decision tree','svm':'SVM','neural-network':'Neural network','bagging':'Bagging','boosting':'Boosting','kmeans':'k-means','pca':'PCA','q-learning':'Q-learning'};
+$('#tabs').innerHTML=GROUPS.map(([g,ids])=>`<div class="grp"><span>${g}</span><div>${ids.map(id=>`<a href="#${id}" data-id="${id}">${SHORT[id]}</a>`).join('')}</div></div>`).join('');
+function route(){const id=(location.hash||'').slice(1);open(ALGOS.some(a=>a.id===id)?id:'linear-regression')}
+addEventListener('hashchange',route);
+readPal();
+const ro=new ResizeObserver(()=>{resize();S.ui=true});ro.observe(CV.parentElement);
+const mq=matchMedia('(prefers-color-scheme: dark)');const repal=()=>{readPal();S.dirty=S.ui=true;if(A){A.F=null;if(A.Fp)A.M=null}};
+mq.addEventListener&&mq.addEventListener('change',repal);
+const mo=new MutationObserver(repal);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+resize();route();
+let last=performance.now();
+function frame(t){const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;
+ if(A){if(A.running&&A.tick){A.tick(dt);S.dirty=true;S.uiT+=dt;if(S.uiT>.12){S.ui=true;S.uiT=0}}
+  if(S.dirty){S.dirty=false;try{draw()}catch(e){console.error(e)}}
+  if(S.ui){S.ui=false;try{renderInfo()}catch(e){console.error(e)}}}
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>
